@@ -1,23 +1,27 @@
 import {
   HeroSection,
   SummarySection,
+  ImpactSection,
   CapabilitiesSection,
-  WorkSection,
+  SkillsSection,
+  ExperienceSection,
+  ProjectsSection,
   EducationSection,
-  GitHistorySection,
   ContactSection,
   Footer,
 } from "@/components/sections"
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-background text-accent">
+    <main className="min-h-screen text-[color:var(--foreground)]">
       <HeroSection />
       <SummarySection />
-      <WorkSection />
+      <ImpactSection />
       <CapabilitiesSection />
+      <SkillsSection />
+      <ExperienceSection />
+      <ProjectsSection />
       <EducationSection />
-      <GitHistorySection />
       <ContactSection />
       <Footer />
     </main>

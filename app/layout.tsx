@@ -19,9 +19,9 @@ const jetbrainsMono = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "Rahul Raghunath Bodanki — Lead Product Engineer",
+  title: "Rahul Raghunath Bodanki | Product Manager",
   description:
-    "Systems that survive scale. Event-driven architecture, cloud platforms, and products that handle uncertainty.",
+    "Product manager for AI-driven SaaS platforms across B2B and B2B2C, with experience in pricing, market research, commercialization, and founder-level execution.",
 }
 
 export default function RootLayout({

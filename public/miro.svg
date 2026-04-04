@@ -1,0 +1,8 @@
+<svg width="240" height="120" viewBox="0 0 240 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="240" height="120" rx="28" fill="#FFF7ED"/>
+  <rect x="18" y="18" width="52" height="52" rx="16" fill="#FFD02F"/>
+  <path d="M34 34L54 24V44L34 54V34Z" fill="#1F2937"/>
+  <path d="M34 56L54 46V66L34 76V56Z" fill="#1F2937"/>
+  <text x="88" y="46" fill="#1F2937" font-family="Arial, sans-serif" font-size="24" font-weight="700">miro</text>
+  <text x="88" y="72" fill="#6B7280" font-family="Arial, sans-serif" font-size="12">Collaboration</text>
+</svg>

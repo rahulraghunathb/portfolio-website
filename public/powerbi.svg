@@ -1,0 +1,6 @@
+<svg width="240" height="120" viewBox="0 0 240 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="240" height="120" rx="28" fill="#FFF7ED"/>
+  <path d="M24 82L40 34C41 30 46 30 47 34L57 66C58 70 64 70 65 66L72 44C73 40 79 40 80 44L90 82H24Z" fill="#F2C811"/>
+  <text x="108" y="47" fill="#1F2937" font-family="Arial, sans-serif" font-size="24" font-weight="700">Power BI</text>
+  <text x="108" y="72" fill="#6B7280" font-family="Arial, sans-serif" font-size="12">Analytics</text>
+</svg>

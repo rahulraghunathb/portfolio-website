@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect, useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { Github, ExternalLink, Play } from "lucide-react"
+import { ExternalLink, Play } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface BentoProjectCardProps {
@@ -28,27 +28,29 @@ export function BentoProjectCard({
   const [isHovered, setIsHovered] = useState(false)
 
   useEffect(() => {
-    let interval: NodeJS.Timeout
-    if (isHovered && images.length > 1) {
-      interval = setInterval(() => {
-        setCurrentImage((prev) => (prev + 1) % images.length)
-      }, 2000)
-    } else {
-      setCurrentImage(0)
+    if (!isHovered || images.length <= 1) {
+      return
     }
+
+    const interval = setInterval(() => {
+      setCurrentImage((prev) => (prev + 1) % images.length)
+    }, 2000)
+
     return () => clearInterval(interval)
   }, [isHovered, images.length])
 
   return (
     <div
       className={cn(
-        "group relative overflow-hidden rounded-xl border border-border/50 bg-surface/30 transition-all duration-500 hover:border-neon/30 hover:shadow-[0_0_30px_rgba(var(--neon-rgb),0.05)] flex flex-col h-full",
+        "group relative flex h-full flex-col overflow-hidden rounded-xl border border-border/50 bg-surface/30 transition-all duration-500 hover:border-neon/30 hover:shadow-[0_0_30px_rgba(var(--neon-rgb),0.05)]",
         className,
       )}
       onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseLeave={() => {
+        setIsHovered(false)
+        setCurrentImage(0)
+      }}
     >
-      {/* Image Container - Dedicated for visual impact */}
       <div className="relative h-48 overflow-hidden">
         <AnimatePresence mode="wait">
           <motion.img
@@ -59,23 +61,22 @@ export function BentoProjectCard({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.6, ease: "circOut" }}
-            className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-700"
+            className="h-full w-full object-cover grayscale transition-all duration-700 group-hover:grayscale-0"
           />
         </AnimatePresence>
 
-        {/* Play overlay for slideshow hint */}
         {images.length > 1 && (
-          <div className="absolute top-3 right-3 p-1.5 rounded-full bg-background/60 backdrop-blur-md border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity">
-            <Play className="w-2.5 h-2.5 text-white fill-white" />
+          <div className="absolute right-3 top-3 rounded-full border border-white/10 bg-background/60 p-1.5 opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100">
+            <Play className="h-2.5 w-2.5 fill-white text-white" />
           </div>
         )}
 
         <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent opacity-60" />
       </div>
 
-      <div className="p-6 flex flex-col flex-grow">
-        <div className="flex justify-between items-center mb-4">
-          <span className="text-[10px] font-mono text-neon border border-neon/20 px-2 py-0.5 rounded-full bg-neon/5 uppercase tracking-wider">
+      <div className="flex flex-grow flex-col p-6">
+        <div className="mb-4 flex items-center justify-between">
+          <span className="rounded-full border border-neon/20 bg-neon/5 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-neon">
             {year}
           </span>
           {link && (
@@ -83,33 +84,30 @@ export function BentoProjectCard({
               href={link}
               target="_blank"
               rel="noopener noreferrer"
-              className="p-1.5 rounded-full bg-white/5 border border-white/10 text-muted hover:text-accent hover:bg-white/10 transition-all"
+              className="rounded-full border border-white/10 bg-white/5 p-1.5 text-muted transition-all hover:bg-white/10 hover:text-accent"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="h-3.5 w-3.5" />
             </a>
           )}
         </div>
 
-        <h3 className="text-xl font-bold text-foreground mb-3 group-hover:text-neon transition-colors tracking-tight">
+        <h3 className="mb-3 text-xl font-bold tracking-tight text-foreground transition-colors group-hover:text-neon">
           {title}
         </h3>
 
-        <div className="space-y-2 mb-6 flex-grow">
+        <div className="mb-6 flex-grow space-y-2">
           {description.map((line, i) => (
-            <p
-              key={i}
-              className="text-sm text-muted/80 leading-relaxed font-sans"
-            >
+            <p key={i} className="font-sans text-sm leading-relaxed text-muted/80">
               {line}
             </p>
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-1.5 mt-auto pt-4 border-t border-border/30">
+        <div className="mt-auto flex flex-wrap gap-1.5 border-t border-border/30 pt-4">
           {tech.map((t) => (
             <span
               key={t}
-              className="text-[9px] uppercase font-mono px-2 py-0.5 rounded-sm bg-surface-lighter text-muted-foreground border border-border/50"
+              className="rounded-sm border border-border/50 bg-surface-lighter px-2 py-0.5 text-[9px] font-mono uppercase text-muted-foreground"
             >
               {t}
             </span>
@@ -117,10 +115,9 @@ export function BentoProjectCard({
         </div>
       </div>
 
-      {/* Subtle corner accent */}
-      <div className="absolute top-0 right-0 w-16 h-16 pointer-events-none">
-        <div className="absolute top-0 right-0 w-[1px] h-4 bg-neon/30" />
-        <div className="absolute top-0 right-0 w-4 h-[1px] bg-neon/30" />
+      <div className="pointer-events-none absolute right-0 top-0 h-16 w-16">
+        <div className="absolute right-0 top-0 h-4 w-[1px] bg-neon/30" />
+        <div className="absolute right-0 top-0 h-[1px] w-4 bg-neon/30" />
       </div>
     </div>
   )

@@ -1,0 +1,7 @@
+<svg width="240" height="120" viewBox="0 0 240 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="240" height="120" rx="28" fill="#F8FAFC"/>
+  <path d="M24 82L46 38L70 82H24Z" fill="#8B5CF6"/>
+  <path d="M58 82L82 28L108 82H58Z" fill="#14B8A6"/>
+  <text x="126" y="47" fill="#1F2937" font-family="Arial, sans-serif" font-size="24" font-weight="700">Mixpanel</text>
+  <text x="126" y="72" fill="#6B7280" font-family="Arial, sans-serif" font-size="12">Product analytics</text>
+</svg>

@@ -1,104 +1,199 @@
 "use client"
 
+import Image from "next/image"
+import { motion } from "framer-motion"
+import { ArrowUpRight } from "lucide-react"
 import { RevealText } from "@/components/ui/reveal-text"
-import { MatrixRain } from "@/components/ui/matrix-rain"
-import { IdentityBadge } from "@/components/ui/identity-badge"
-import { DiagnosticAlert } from "@/components/ui/diagnostic-alert"
-import { ProfileCard } from "@/components/ui/profile-card"
-import { SecurityLog } from "@/components/ui/security-log"
+
+const navItems = [
+  { label: "Work", href: "#impact" },
+  { label: "Process", href: "#summary" },
+  { label: "Skills", href: "#skills" },
+  { label: "Contact", href: "#contact" },
+]
+
+const metrics = [
+  "B2B and B2B2C SaaS",
+  "Predictive analytics",
+  "AI and LLM products",
+  "Product strategy",
+]
+
+const details = [
+  ["Location", "Bangalore, Karnataka"],
+  ["Email", "rahulraghunathb2.0@gmail.com"],
+  ["Phone", "+91 74775 75111"],
+  ["Languages", "English, Hindi, Telugu"],
+]
 
 export function HeroSection() {
   return (
-    <section className="relative min-h-screen px-6 md:px-12 lg:px-16 py-12 overflow-hidden">
-      {/* Matrix rain background */}
-      <MatrixRain />
+    <section className="section-shell pt-6 md:pt-10">
+      <div className="section-wrap space-y-6">
+        <RevealText>
+          <div className="glass-strip flex flex-col gap-4 px-6 py-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-wrap gap-3">
+              <span className="eyebrow-pill">Rahul Raghunath Bodanki</span>
+              <span className="eyebrow-pill">Product Management</span>
+              <span className="eyebrow-pill">
+                AI, SaaS, Predictive Analytics
+              </span>
+            </div>
+            <nav className="flex flex-wrap gap-4 text-sm text-[color:var(--muted)]">
+              {navItems.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="hover:text-[color:var(--foreground)]"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+          </div>
+        </RevealText>
 
-      {/* Subtle grid overlay */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff03_1px,transparent_1px),linear-gradient(to_bottom,#ffffff03_1px,transparent_1px)] bg-[size:40px_40px] z-[1]" />
-
-      {/* Main content grid */}
-      <div className="relative z-10 max-w-7xl mx-auto grid lg:grid-cols-[1fr_380px] gap-12 lg:gap-16 items-start pt-8">
-        {/* LEFT COLUMN */}
-        <div className="space-y-8">
-          {/* Identity Badge */}
+        <div className="grid gap-8 lg:grid-cols-[1.04fr_0.96fr] lg:items-center">
           <RevealText>
-            <IdentityBadge name="Rahul Raghunath Bodanki" />
-          </RevealText>
+            <div className="space-y-8">
+              <div className="space-y-5">
+                <p className="section-kicker">
+                  Impact-driven product leadership
+                </p>
+                <h1 className="max-w-4xl font-display text-5xl font-semibold leading-[0.92] tracking-[-0.055em] md:text-7xl lg:text-[6.1rem]">
+                  Product strategy with
+                  <br />
+                  AI fluency and
+                  <br />
+                  execution depth.
+                </h1>
+                <p className="max-w-2xl text-lg text-[color:var(--muted)] md:text-xl">
+                  Product manager focused on B2B and B2B2C SaaS, predictive
+                  analytics, AI and LLM systems, and the prioritization and
+                  orchestration needed to move complex products through sprint
+                  planning across data science, engineering, and R&amp;D teams.
+                </p>
+              </div>
 
-          {/* Large Title - Space Grotesk */}
-          <RevealText delay={0.1}>
-            <h1 className="font-display text-5xl md:text-7xl lg:text-[5.5rem] font-bold leading-[0.95] tracking-tight">
-              <span className="text-foreground">Lead</span>
-              <br />
-              <span className="text-foreground">Product</span>
-              <br />
-              <span className="text-foreground">Engineer</span>
-            </h1>
-          </RevealText>
+              <div className="flex flex-wrap gap-4">
+                <a
+                  href="#impact"
+                  className="inline-flex items-center gap-2 rounded-full bg-[color:var(--ink)] px-6 py-3 text-sm font-medium text-white hover:-translate-y-0.5"
+                >
+                  View flagship work
+                  <ArrowUpRight className="h-4 w-4" />
+                </a>
+                <a
+                  href="#summary"
+                  className="inline-flex items-center gap-2 rounded-full border border-[color:var(--border)] bg-white/72 px-6 py-3 text-sm font-medium text-[color:var(--foreground)] hover:border-[color:var(--accent)]"
+                >
+                  See product process
+                </a>
+              </div>
 
-          {/* Diagnostic Alert Card */}
-          <RevealText delay={0.2}>
-            <DiagnosticAlert
-              code="404_SCALABILITY"
-              title="Your System Might Not Scale."
-              description="Let me find out before it's too late."
-              highlight="Architecture reviews & production-ready systems in 48 hours."
-            />
-          </RevealText>
-
-          {/* Tagline */}
-          <RevealText delay={0.3}>
-            <div className="space-y-2">
-              <p className="font-mono text-sm">
-                <span className="text-neon">
-                  {">>"} Deep technical execution + product strategy.
-                </span>
-              </p>
-              <p className="font-mono text-sm text-muted">
-                No handoffs, no surprises.
-              </p>
+              <div className="flex flex-wrap gap-3 text-sm text-[color:var(--muted)]">
+                {metrics.map((metric) => (
+                  <span
+                    key={metric}
+                    className="rounded-full bg-[color:var(--accent-soft)]/85 px-4 py-2"
+                  >
+                    {metric}
+                  </span>
+                ))}
+              </div>
             </div>
           </RevealText>
 
-          {/* Security Log + Social Links */}
-          <RevealText delay={0.4}>
-            <div className="flex flex-wrap items-end gap-8 pt-8">
-              <SecurityLog />
+          <RevealText delay={0.08}>
+            <div className="luxe-panel relative overflow-hidden p-6 md:p-8">
+              <div className="absolute -right-10 top-10 h-36 w-36 rounded-full bg-[color:var(--accent)]/14 blur-3xl" />
+              <div className="absolute bottom-0 left-0 h-32 w-32 rounded-full bg-[color:var(--copper)]/16 blur-3xl" />
 
-              <div className="flex gap-4">
-                <a
-                  href="https://linkedin.com/in/rahul-raghunath-bodanki"
-                  className="flex items-center gap-2 px-4 py-2 bg-surface border border-border rounded-sm text-xs font-mono text-muted hover:text-accent hover:border-neon/50 transition-all"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <span className="text-neon">in</span> LINKEDIN
-                </a>
-                <a
-                  href="https://github.com/rahulraghunathb"
-                  className="flex items-center gap-2 px-4 py-2 bg-surface border border-border rounded-sm text-xs font-mono text-muted hover:text-accent hover:border-neon/50 transition-all"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <span className="text-neon">⌘</span> GITHUB
-                </a>
+              <div className="relative grid gap-5">
+                <div className="grid gap-5 md:grid-cols-[0.88fr_1.12fr] md:items-end">
+                  <motion.div
+                    animate={{ y: [0, -10, 0] }}
+                    transition={{
+                      duration: 7,
+                      repeat: Infinity,
+                      ease: "easeInOut",
+                    }}
+                    className="soft-panel relative aspect-[4/5] overflow-hidden"
+                  >
+                    <Image
+                      src="/profile-pic.jpg"
+                      alt="Rahul Raghunath Bodanki"
+                      fill
+                      className="object-cover"
+                      sizes="(max-width: 768px) 100vw, 28vw"
+                    />
+                  </motion.div>
+
+                  <div className="space-y-4">
+                    <motion.div
+                      animate={{ x: [0, 10, 0], y: [0, -6, 0] }}
+                      transition={{
+                        duration: 6,
+                        repeat: Infinity,
+                        ease: "easeInOut",
+                      }}
+                      className="soft-panel overflow-hidden p-3"
+                    >
+                      <div className="relative aspect-[16/10] overflow-hidden rounded-[24px]">
+                        <Image
+                          src="/excel-extension-1.png"
+                          alt="Excel Lite screenshot"
+                          fill
+                          className="object-cover"
+                          sizes="(max-width: 768px) 100vw, 24vw"
+                        />
+                      </div>
+                    </motion.div>
+                    <motion.div
+                      animate={{ x: [0, -8, 0], y: [0, 8, 0] }}
+                      transition={{
+                        duration: 5.5,
+                        repeat: Infinity,
+                        ease: "easeInOut",
+                        delay: 0.3,
+                      }}
+                      className="soft-panel overflow-hidden p-5"
+                    >
+                      <p className="text-xs font-mono uppercase tracking-[0.18em] text-[color:var(--accent)]">
+                        Profile
+                      </p>
+                      <div className="mt-4 space-y-3 text-sm text-[color:var(--foreground)]">
+                        {details.map(([label, value]) => (
+                          <div
+                            key={label}
+                            className="grid grid-cols-[92px_1fr] gap-3 border-b border-[color:var(--border)]/70 pb-3 last:border-b-0 last:pb-0"
+                          >
+                            <span className="text-[color:var(--muted)]">
+                              {label}
+                            </span>
+                            <span>{value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  </div>
+                </div>
+
+                <div className="soft-panel bg-[linear-gradient(135deg,rgba(214,242,238,0.9),rgba(255,244,233,0.88))] p-5">
+                  <p className="text-xs font-mono uppercase tracking-[0.18em] text-[color:var(--accent)]">
+                    Operating focus
+                  </p>
+                  <p className="mt-3 text-base text-[color:var(--foreground)]">
+                    B2B and B2B2C SaaS products, predictive analytics, AI and
+                    LLM initiatives, and product strategy anchored in strong
+                    prioritization and sprint orchestration across technical
+                    teams.
+                  </p>
+                </div>
               </div>
             </div>
           </RevealText>
         </div>
-
-        {/* RIGHT COLUMN - Profile Card */}
-        <RevealText delay={0.2} className="lg:sticky lg:top-12">
-          <ProfileCard
-            role="Systems_Architect"
-            name="Rahul Raghunath Bodanki"
-            status="Available"
-            availability="Open to Opportunities"
-            imageSrc="/profile-pic.jpg"
-            email="rahulraghunathb2.0@gmail.com"
-            phone="+91 74775 75111"
-          />
-        </RevealText>
       </div>
     </section>
   )

@@ -1,5 +1,5 @@
 declare module "react-activity-calendar" {
-  import { FunctionComponent } from "react"
+  import type { CSSProperties, FunctionComponent, ReactElement } from "react"
 
   export interface Activity {
     date: string
@@ -9,8 +9,8 @@ declare module "react-activity-calendar" {
 
   export interface Props {
     username?: string
-    data?: Array<Activity>
-    theme?: any
+    data?: Activity[]
+    theme?: Record<string, string[]>
     colorScheme?: "light" | "dark"
     labels?: {
       totalCount?: string
@@ -24,12 +24,9 @@ declare module "react-activity-calendar" {
     blockRadius?: number
     blockSize?: number
     fontSize?: number
-    style?: React.CSSProperties
+    style?: CSSProperties
     loading?: boolean
-    renderBlock?: (
-      block: React.ReactElement,
-      activity: Activity,
-    ) => React.ReactElement
+    renderBlock?: (block: ReactElement, activity: Activity) => ReactElement
   }
 
   export const ActivityCalendar: FunctionComponent<Props>
