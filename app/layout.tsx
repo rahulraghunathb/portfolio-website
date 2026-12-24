@@ -1,46 +1,22 @@
-import type { Metadata } from "next"
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google"
-import "./globals.css"
-import { cn } from "@/lib/utils"
+import type { Metadata } from 'next'
+import './portfolio.css'
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-})
-
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
-  subsets: ["latin"],
-})
-
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
-  subsets: ["latin"],
-})
+const title = 'Rahul Raghunath Bodanki | Strategy, product and AI'
+const description =
+  'From a first conversation with a customer to a working product. Explore my work in enterprise AI, voice, satellite analytics and developer tools.'
 
 export const metadata: Metadata = {
-  title: "Rahul Raghunath Bodanki | Product Manager",
-  description:
-    "Product manager for AI-driven SaaS platforms across B2B and B2B2C, with experience in pricing, market research, commercialization, and founder-level execution.",
+  title,
+  description,
+  authors: [{ name: 'Rahul Raghunath Bodanki' }],
+  icons: { icon: '/profile-linkedin.jpg', apple: '/profile-linkedin.jpg' },
+  openGraph: { title, description, siteName: 'Rahul Raghunath Bodanki', type: 'website' },
 }
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body
-        className={cn(
-          inter.variable,
-          spaceGrotesk.variable,
-          jetbrainsMono.variable,
-          "antialiased font-sans"
-        )}
-      >
-        {children}
-      </body>
+    <html lang="en">
+      <body>{children}</body>
     </html>
   )
 }

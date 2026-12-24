@@ -1,0 +1,172 @@
+/* The paper rises over the dust like the lit edge of a planet: a circle 3.6 screens wide.
+   Between the middle and the sides of the screen its edge falls by 7.1% of the width. */
+.cosmos + #work::before {
+  --edge: 180vw;
+  position: absolute;
+  bottom: calc(100% - 1px);
+  left: 0;
+  width: 100%;
+  height: calc(7.2vw + 120px);
+  background: radial-gradient(
+    circle at 50% calc(120px + var(--edge)),
+    var(--paper) var(--edge),
+    #e6f0ff calc(var(--edge) + 1.5px),
+    #a9ccffd9 calc(var(--edge) + 4px),
+    #6ea6ff8c calc(var(--edge) + 11px),
+    #4585ff4d calc(var(--edge) + 27px),
+    #2f6dff21 calc(var(--edge) + 58px),
+    #2f6dff00 calc(var(--edge) + 118px)
+  );
+  content: '';
+  pointer-events: none;
+}
+
+/* Work experience: companies on the left, a line through the roles on the right. */
+.path,
+.roles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.path {
+  --after-role: clamp(44px, 5vw, 84px);
+  margin-top: clamp(38px, 5vw, 80px);
+}
+.employer {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr);
+  gap: 5vw;
+}
+/* The logo stays in view until the text of the last role ends, so it never reaches the next logo. */
+.employer-name {
+  align-self: start;
+  position: sticky;
+  top: 14svh;
+  margin-bottom: var(--after-role);
+}
+.employer-name > span {
+  display: block;
+  margin-top: 14px;
+  color: #5e616a;
+  font-size: clamp(14px, 1.05vw, 18px);
+  letter-spacing: -0.012em;
+}
+.role {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 12px 28px;
+  padding: 0 0 var(--after-role) clamp(34px, 3.6vw, 62px);
+}
+.role h3 {
+  font-size: clamp(27px, 2.75vw, 50px);
+  font-weight: 510;
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+}
+.role p {
+  grid-column: 1 / -1;
+  max-width: 37em;
+  color: #49505b;
+  font-size: clamp(16px, 1.35vw, 24px);
+  line-height: 1.53;
+  letter-spacing: -0.022em;
+}
+.role .kicker {
+  white-space: nowrap;
+}
+/* The line grows down to the next role when a role comes into view. */
+.role::before {
+  position: absolute;
+  top: clamp(16px, 1.45vw, 27px);
+  bottom: calc(-1 * clamp(16px, 1.45vw, 27px));
+  left: 7px;
+  width: 1px;
+  background: linear-gradient(#bc4310, #18181955 40%);
+  content: '';
+  transform-origin: 50% 0;
+}
+.employer:last-child .role:last-child::before {
+  bottom: 24px;
+  background: linear-gradient(#bc4310, #18181900);
+}
+.role::after {
+  position: absolute;
+  top: clamp(9px, 0.98vw, 19px);
+  left: 0;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid #bc4310;
+  border-radius: 50%;
+  background: var(--paper);
+  content: '';
+}
+.role.now::after {
+  border: none;
+  background: radial-gradient(circle at 42% 38%, #fff3c4 0, #ffb347 34%, #f26a1b 68%, #b8330a 100%);
+  box-shadow:
+    0 0 0 5px #f26a1b24,
+    0 0 22px 3px #f26a1b8a;
+}
+.cases-head {
+  margin-top: clamp(40px, 6vw, 110px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.enhanced .role::before {
+    transform: scaleY(0);
+    transition: transform 1.5s 0.35s var(--ease);
+  }
+  html.enhanced .role.shown::before {
+    transform: none;
+  }
+  html.enhanced .role::after {
+    transform: scale(0);
+    transition: transform 0.7s 0.15s cubic-bezier(0.3, 1.7, 0.5, 1);
+  }
+  html.enhanced .role.shown::after {
+    transform: none;
+  }
+  .role.now::after {
+    animation: ember 3.4s 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes ember {
+    to {
+      box-shadow:
+        0 0 0 9px #f26a1b14,
+        0 0 34px 8px #f26a1ba6;
+    }
+  }
+}
+@media (max-width: 740px) {
+  .employer {
+    grid-template-columns: 100%;
+    gap: 26px;
+  }
+  .employer-name {
+    position: static;
+    margin-bottom: 0;
+  }
+  .employer-name > span {
+    margin-top: 10px;
+  }
+  .employer + .employer {
+    margin-top: 14px;
+  }
+  .role {
+    grid-template-columns: 100%;
+    gap: 8px;
+  }
+  /* Here the next company's logo stands below, so each line ends before it. */
+  .employer .role:last-child::before {
+    bottom: 24px;
+    background: linear-gradient(#bc4310, #18181900);
+  }
+  .role h3 {
+    font-size: clamp(25px, 7vw, 38px);
+  }
+  .role .kicker {
+    grid-row: 2;
+  }
+}
