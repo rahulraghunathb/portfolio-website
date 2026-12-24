@@ -2,6 +2,7 @@
 import { form } from './shapes.js'
 
 const load = async (address) => {
+  if (!address) return null
   try {
     const answer = await fetch(address)
     return answer.ok ? await answer.arrayBuffer() : null
@@ -10,8 +11,8 @@ const load = async (address) => {
   }
 }
 
-self.onmessage = async ({ data: { names, count, brain, emblem } }) => {
-  const assets = { brain: await load(brain), emblem: await load(emblem) }
+self.onmessage = async ({ data: { names, count, brain, emblem, opening } }) => {
+  const assets = { brain: await load(brain), emblem: await load(emblem), opening }
   for (const name of names) {
     try {
       const made = form(name, count, assets)

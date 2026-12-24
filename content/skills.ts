@@ -83,7 +83,7 @@ export const skills: Skill[] = [
 /* Which form follows which, and how far the visitor scrolls through each, in screen heights.
    The last one keeps half a screen for the words to leave. */
 export const tracks: { scene: string; long: number; id?: string }[] = [
-  { scene: 'galaxy', long: 0.95 },
+  { scene: 'galaxy', long: 1.2 },
   { scene: 'brain', long: 0.75, id: 'first-principles' },
   { scene: 'solids', long: 1.05 },
   { scene: 'council', long: 1.15, id: 'stakeholders' },

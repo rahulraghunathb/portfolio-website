@@ -2,6 +2,8 @@
    Every form is placed straight into camera space, so two forms with entirely
    different cameras can still trade dust with each other. */
 
+import { DUSK } from './shapes.js'
+
 const head = `#version 300 es
 precision highp float;
 precision highp int;
@@ -92,9 +94,9 @@ uniform vec2 fore;      // in front of this line a form has no gaps at all; 1 le
 
 vec3 live(vec3 p, vec4 tag, vec3 h, float t, float rise){
   float kind=tag.w*255.;
-  if(kind>4.5){ p.y=mix(-.42,p.y,smoothstep(0.,1.,rise*1.5-(p.x+1.72)/3.44*.5)); }
+  if(kind>4.5&&kind<5.5){ p.y=mix(-.42,p.y,smoothstep(0.,1.,rise*1.5-(p.x+1.72)/3.44*.5)); }
   else if(kind>2.5&&kind<3.5){
-    float a=t*.08/(.4+dot(p.xz,p.xz)*.4), c=cos(a), s=sin(a);
+    float a=-t*.08/(.4+dot(p.xz,p.xz)*.4), c=cos(a), s=sin(a);
     p.xz=mat2(c,s,-s,c)*p.xz;
   } else if(kind>1.5&&kind<2.5){
     float age=fract(h.x+t*.15);
@@ -107,6 +109,17 @@ vec3 fly(float e, vec3 a, vec3 s, vec3 b){
   float away=smoothstep(0.,.6,e), home=smoothstep(.36,1.,e);
   return mix(mix(a,s,away),b,home);
 }
+vec3 spin(vec3 v, vec3 n, float a){
+  float c=cos(a), s=sin(a);
+  return v*c+cross(n,v)*s+n*dot(n,v)*(1.-c);
+}
+// Off a flat picture, around the middle of the next form, and in turns to a place in it.
+vec3 wind(vec3 a, vec3 b, mat4 eye, vec2 slide, float e, float turn, vec3 gust){
+  a.xy+=slide*a.z/lens.xy;
+  vec3 mid=eye[3].xyz, n=normalize(mat3(eye)*vec3(0.,1.,0.));
+  float u=e*e*(3.-2.*e);
+  return mid+(1.-u)*spin(a-mid,n,turn*u)+u*spin(b-mid,n,turn*(u-1.))+gust*sin(3.1416*pow(e,.75));
+}
 void main(){
   vec3 h=chance(gl_InstanceID);
   int gA=int(aTag.x*255.+.5), gB=int(bTag.x*255.+.5)+6;
@@ -118,7 +131,24 @@ void main(){
   vec4 tint=bTint;
   vec3 face=mat3(viewB[0])*(bFace*mat3(groups[gB*3].xyz,groups[gB*3+1].xyz,groups[gB*3+2].xyz));
   float solid=bTag.y;
-  if(morph.x<1.||morph.y<1.){
+  if((morph.x<1.||morph.y<1.)&&aTag.w*255.>5.5){
+    // Out of the section above. A dot sets off when the change gets to it; before that, the page shows it.
+    vec3 a0=aPlace.xyz*4.;
+    // Some hurry and some take their time, so the words are drawn out into a stream.
+    float start=aFace.x+aFace.y/127.+(h.x-.5)*.03, takes=mix(.56,.28,clamp(start/.72,0.,1.))*(.6+.4*h.z);
+    e=clamp((morph.x-start)/takes,0.,1.);
+    if(e<=0.){ drop(); return; }
+    float turn=1.3+1.7*exp(-dot(b0,b0)*.9)+.5*h.y;
+    vec3 gust=flow(a0*1.6+h*.7+vec3(0.,clock.x*.3,0.))*(.1+.5*h.z*h.z);
+    now=wind((viewA[0]*vec4(a0,1.)).xyz,now,viewB[0],shift.xy,e,turn,gust);
+    was=wind((viewA[1]*vec4(a0,1.)).xyz,was,viewB[1],shift.zw,clamp((morph.y-start)/takes,0.,1.),turn,gust);
+    float late=smoothstep(.35,.95,e);
+    size=mix(aPlace.w*8.,size,late);
+    tint=mix(aTint,bTint,smoothstep(.1,.7,e));
+    // So many at once would glare. Until they spread, most of them go dim and a few sparkle.
+    float spark=pow(fract(h.y*17.3+h.z*5.7),12.)+mix(.045,.36,smoothstep(.12,.5,e));
+    tint.a*=smoothstep(0.,.05,e)*mix(1.,spark,smoothstep(0.,.11,e)*(1.-smoothstep(.6,1.,e)));
+  } else if(morph.x<1.||morph.y<1.){
     vec3 a0=aPlace.xyz*4.;
     vec3 a=pose(live(a0,aTag,h,clock.x,state.x),gA);
     vec3 s=sPlace.xyz*4.;
@@ -235,7 +265,7 @@ export const moteVertex =
   `
 uniform vec4 drift, drift0;   // travel through the box, and roll
 uniform vec3 hueA, hueB;
-uniform float clock, fade;
+uniform float clock, fade, most;
 vec3 box=vec3(9.,6.5,11.);
 vec3 seat(vec3 h, vec4 d, vec3 w){
   vec3 p=fract(h+d.xyz/box)*box-box*vec3(.5,.5,1.)+vec3(0.,0.,.6);
@@ -253,7 +283,7 @@ void main(){
   vec2 s=c.xy/c.w;
   vec2 d=c0.w>.1?(s-c0.xy/c0.w)*pixels*.5*shutter:vec2(0.);
   float rare=pow(k.x,14.);
-  float r=(.42+.9*k.y*k.y+rare*1.4)*look.z*lens.y*pixels.y*.5/c.w;
+  float r=min((.42+.9*k.y*k.y+rare*1.4)*look.z*lens.y*.5/c.w,most)*pixels.y;
   float dim=smoothstep(.12,1.3,c.w)*(1.-smoothstep(6.,10.4,c.w))*fade;
   vec3 colour=mix(hueA,hueB,k.z*k.z);
   float twinkle=.75+.5*sin(clock*(.5+k.y*2.)+k.z*50.);
@@ -398,20 +428,53 @@ void main(){
   gl_Position=vec4(uv*2.-1.,0.,1.);
 }`
 
+/* This picture lies on top of the last frame of the opening and takes over from it bit by bit:
+   the sky from its far corners inwards, then the flames, then the sun, which burns away from its rim. */
+const number = (v) => v.toFixed(4)
+const due = DUSK.slice(1).reduce(
+  (code, [to, late], i) => `mix(${code},${number(late)},clamp((g-(${number(DUSK[i][0])}))/${number(to - DUSK[i][0])},0.,1.))`,
+  number(DUSK[0][1]),
+)
+const dusk = `
+uniform vec4 over;    // progress, height of the opening in this picture, strength
+float rnd(vec2 p){ p=fract(p*vec2(.1031,.103)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }
+float vn(vec2 p){
+  vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(rnd(i),rnd(i+vec2(1.,0.)),f.x),mix(rnd(i+vec2(0.,1.)),rnd(i+1.),f.x),f.y);
+}
+// Uneven at every size, and turned a little each time, so that no edge runs along the pixels.
+float scorched(vec2 p, float t){
+  mat2 turn=mat2(.8,.6,-.6,.8);
+  p=turn*p*10.; float a=vn(p+t*.05);
+  p=turn*p*2.9+a*1.6; float b=vn(p-t*.09);
+  p=turn*p*3.1+b*1.1; return a*.52+b*.31+vn(p+t*.2)*.17;
+}
+// How much is taken over here, how far from the edge of the sun this is, and for how long it has been dark.
+vec3 dusk(vec2 at, float ratio, float t){
+  if(over.x>=1.) return vec3(1.,9.,9.);
+  float R=max(.77*ratio/over.y,.84);
+  vec2 p=vec2((at.x-.5)*ratio,1.-at.y)/over.y, q=p-vec2(0.,.842+R);
+  float g=length(q)-R, way=atan(q.x,-q.y)*R;
+  float scorch=scorched(p,t);
+  float tongue=vn(vec2(way*7.,g*2.2-t*.35))*.65+vn(vec2(way*19.+3.,g*5.-t*.6))*.35;
+  float n=mix(scorch,tongue,smoothstep(-.015,.05,g))-.5;
+  float age=over.x-${due}-n*mix(.13,.2,smoothstep(0.,.3,g));
+  // The flames die down softly. The sun behind them keeps its edge until it burns.
+  float soft=mix(mix(.016,.05,smoothstep(0.,.02,g)),.1,smoothstep(0.,.35,g));
+  return vec3(smoothstep(-soft,soft,age),g,age);
+}
+`
+
 /* Slow blue haze behind everything, drawn small and enlarged. */
 export const hazeFragment =
   head +
+  dusk +
   `
 in vec2 uv;
 uniform vec4 frame;    // screen ratio, clock, centre
 uniform vec4 air;     // travel, roll, density, rush
 uniform vec3 hueA, hueB, hueC;
 out vec4 frag;
-float rnd(vec2 p){ p=fract(p*vec2(.1031,.103)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }
-float vn(vec2 p){
-  vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(rnd(i),rnd(i+vec2(1.,0.)),f.x),mix(rnd(i+vec2(0.,1.)),rnd(i+1.),f.x),f.y);
-}
 float fbm(vec2 p){
   float a=0., w=.5;
   for(int i=0;i<5;i++){ a+=w*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p+17.3; w*=.5; }
@@ -432,7 +495,10 @@ void main(){
   vec3 col=hueA*cloud+hueB*vein*.55+hueC*pow(body,3.)*(.35+.65*b)*.6;
   col*=air.z*(1.+.5*air.w);
   col+=vec3(.0004,.001,.0044)*(1.+.8*a);
-  frag=vec4(col,1.);
+  // Where the sun has just gone, the air stays warm for a moment.
+  vec3 d=dusk(uv,frame.x,frame.y);
+  col+=vec3(.2,.052,.01)*exp(-max(0.,d.y)*5.-max(0.,d.z)*9.)*(.4+a);
+  frag=vec4(col*d.x,1.);
 }`
 
 export const copyFragment =
@@ -467,68 +533,16 @@ void main(){
   frag=vec4(c/12.*texel.z,1.);
 }`
 
-/* Keeps the last row of another canvas. A canvas that did not draw this frame
-   reads as empty, and then the row from before stays. */
-export const keepFragment =
-  head +
-  `
-in vec2 uv;
-uniform sampler2D fresh, old;
-uniform float level;
-out vec4 frag;
-void main(){
-  float there=textureLod(fresh,vec2(.5),16.).a;
-  frag=there>.03?textureLod(fresh,vec2(uv.x,.5),level):textureLod(old,uv,0.);
-}`
-
 /* Lens, film curve and grain. */
 export const finishFragment =
   head +
+  dusk +
   `
 in vec2 uv;
-uniform sampler2D scene, bloom, edge;
+uniform sampler2D scene, bloom;
 uniform vec4 film;   // glow, exposure, colour split, clock
-uniform vec4 frame;  // ratio, centre, fade
-uniform vec4 join;   // strength, distance to the line above, shade on it, dots per screen height
+uniform float ratio;
 out vec4 frag;
-float rnd(vec2 p){ p=fract(p*vec2(.1031,.103)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }
-float vn(vec2 p){
-  vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(rnd(i),rnd(i+vec2(1.,0.)),f.x),mix(rnd(i+vec2(0.,1.)),rnd(i+1.),f.x),f.y);
-}
-float grains(vec2 p,float k){
-  vec2 i=floor(p), f=fract(p)-.5;
-  float a=rnd(i), b=rnd(i+61.7);
-  f-=(vec2(a,b)-.5)*.6;
-  return step(fract(a*17.3+b*5.1),k)*exp(-dot(f,f)*15.)*(.5+2.4*b*b*b);
-}
-/* The sun of the section above ends where its own picture ends. Here it goes on,
-   starting from that last row, and comes apart into dust. */
-vec3 meet(vec3 c){
-  float d=1.-uv.y+join.y;
-  if(join.x<.003||d>.8) return c;
-  float R=max(.77*frame.x,.84), cy=R-.158;
-  float wide=sqrt(R*R-cy*cy)/sqrt(max(.01,R*R-(cy-d)*(cy-d)));
-  vec2 p=vec2((uv.x-.5)*frame.x*wide,d);
-  vec4 row=textureLod(edge,vec2(.5+p.x/frame.x,.5),min(6.,log2(1.+d*90.)));
-  float t=film.w;
-  float n=vn(p*vec2(5.,8.)+vec2(t*.04,-t*.11));
-  n=.58*n+.42*vn(p*vec2(13.,19.)+n*2.6+vec2(-t*.06,-t*.21));
-  float left=smoothstep(0.,.3,n+.3-d*1.75);
-  float whole=clamp(1.15-d*6.+(n-.5)*1.5*smoothstep(0.,.06,d),0.,1.);
-  vec2 g=p*join.w; g.y-=t*join.w*.012;
-  float dust=grains(g,left*.5)+grains(mat2(.8,.6,-.6,.8)*g*1.31+9.,left*.4);
-  float light=left*mix(dust*1.6,mix(1.,.5+1.1*n,smoothstep(0.,.1,d)),whole);
-  float cool=smoothstep(0.,.4,d);
-  vec3 fire=row.rgb*(1.-join.z)*light*vec3(1.,1.-.25*cool,1.-.5*cool);
-  float apart=smoothstep(0.,.24,d);
-  vec3 under=c*apart*(1.-row.a*whole*left);
-  // The shade over the line has a colour of its own, and beside the sun there is some sky.
-  under+=(vec3(.0706,.0275,0.)*join.z+vec3(.01,.03,.075)*(1.-row.a)*(1.-join.z))*(1.-apart);
-  // Its light falls on the dust below.
-  under+=textureLod(edge,vec2(.5),9.).rgb*smoothstep(0.,.12,d)*exp(-d*5.)*.16;
-  return mix(c,under+fire,join.x);
-}
 void main(){
   vec2 p=uv-.5;
   vec3 c;
@@ -537,9 +551,9 @@ void main(){
     c=vec3(textureLod(scene,uv+o,0.).r,textureLod(scene,uv,0.).g,textureLod(scene,uv-o,0.).b);
   } else c=textureLod(scene,uv,0.).rgb;
   c+=textureLod(bloom,uv,0.).rgb*film.x*vec3(.88,.95,1.12);
-  vec2 v=p*vec2(min(frame.x,1.6),1.);
+  vec2 v=p*vec2(min(ratio,1.6),1.);
   c*=1.-smoothstep(.35,1.25,length(v))*.62;
-  c*=film.y*frame.w;
+  c*=film.y;
   // Bright blue rolls off to white the way it does on film.
   float l=max(c.r,max(c.g,c.b));
   c=mix(c,vec3(l),smoothstep(.9,7.,l)*.55);
@@ -549,7 +563,20 @@ void main(){
   c=mix(c,c*c*(3.-2.*c),.4);
   c=max(vec3(0.),mix(vec3(dot(c,vec3(.2,.6,.2))),c,1.+.3*(1.-tone)));
   c*=mix(vec3(.74,.86,1.12),vec3(1.),smoothstep(0.,.45,tone));
-  c=meet(c);
+  vec3 d=dusk(uv,ratio,film.w);
+  if(over.x<1.){
+    // The rim where the sun burns away, hotter in some places than in others, and the sparks it leaves.
+    float disc=smoothstep(.014,-.004,d.y);
+    if(disc>0.&&d.z>-.06&&d.z<.2){
+      vec2 q=uv*vec2(ratio,1.);
+      float hot=vn(q*31.+vec2(film.w*.8,-film.w*.5)), spark=vn(mat2(.8,.6,-.6,.8)*q*230.+film.w*1.3);
+      float rim=exp(-d.z*d.z*2600.)*(.3+.75*hot), core=exp(-d.z*d.z*30000.)*smoothstep(.3,.85,hot);
+      float ash=smoothstep(0.,.02,d.z)*exp(-max(0.,d.z)*20.);
+      c+=(vec3(1.,.36,.07)*rim*.8+vec3(1.,.8,.52)*core*.75+vec3(1.,.4,.1)*ash*(.1+smoothstep(.62,.95,spark)*1.3))*disc;
+    }
+  }
   float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+fract(film.w)*61.,vec2(.06711056,.00583715))));
-  frag=vec4(c+(n-.5)/255.*1.6,1.);
+  // Darkness covers what lies below, and light adds to it.
+  float a=max(d.x,max(c.r,max(c.g,c.b)));
+  frag=vec4(c+(n-.5)/255.*1.6*a,a)*over.z;
 }`

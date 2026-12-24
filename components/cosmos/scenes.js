@@ -1,6 +1,6 @@
 /* What the camera, the light and the moving parts do in each scene.
    t runs from 0 to 1 while the visitor scrolls through the scene. */
-import { SOLIDS, COUNCIL, seat, DESK, onScreen, CITY, tower, square, ROUTE } from './shapes.js'
+import { SOLIDS, COUNCIL, seat, DESK, onScreen, CITY, tower, square, ROUTE, OPENING } from './shapes.js'
 import { TAU, rad, clamp, lerp, smooth, mix3, path, orbit, through, still, turn, moved } from './math.js'
 
 const { sin, max, min, exp, PI } = Math
@@ -96,7 +96,7 @@ export const SCENES = {
     const far = f.tall ? 6.4 : fit(f, 2.05, 1.5)
     return base(f, {
       form: 'galaxy',
-      camera: { yaw: 0.4 + clock * 0.035, pitch: lerp(0.5, 0.82, t), dist: far * lerp(1.04, 0.8, t), roll: f.tall ? 0.32 : 0.24 },
+      camera: { yaw: 0.4 - clock * 0.035, pitch: lerp(0.5, 0.82, t), dist: far * lerp(1.04, 0.8, t), roll: f.tall ? 0.32 : 0.24 },
       aperture: 0.03,
       dot: 0.0062,
       gain: 0.8,
@@ -289,6 +289,10 @@ export const SCENES = {
 export const FORMS = Object.keys(SCENES)
 export { GRID }
 
+/* The last frame of the section above, as dust: a flat picture right in front of the camera.
+   It is no stop of its own. It only turns into the galaxy, so it borrows that light. */
+SCENES.opening = (t, clock, f) => ({ ...SCENES.galaxy(0, clock, f), form: 'opening', steady: true, camera: { dist: OPENING.dist } })
+
 /* ---------- From scene state to one frame ---------- */
 
 const still0 = still(new Float32Array(72))
@@ -302,19 +306,21 @@ const pose = (part, f, push, sway) => {
 export function director() {
   let last = null
   /* from and to are { name, t }. m runs from 0 to 1 while one becomes the other. */
-  return function compose({ from, to, m, clock, size, gone = 0, travel = 0, speed = 0, sway = [0, 0], pointer = [0, 0, 0], share = 1, motes = 5000, fade = 1, ground = 1 }) {
+  return function compose({ from, to, m, clock, size, gone = 0, travel = 0, speed = 0, sway = [0, 0], pointer = [0, 0, 0], share = 1, motes = 5000, ground = 1 }) {
     const f = { ...frame(size[0], size[1]), gone }
     const A = SCENES[from.name](from.t, clock, f),
       B = from.name === to.name ? A : SCENES[to.name](to.t, clock, f)
     const same = A === B || m >= 1
-    const rush = same ? 0 : sin(PI * clamp(m)),
+    // The opening has to match the page to the pixel, so its camera never moves.
+    const steady = !same && A.steady
+    const rush = same ? 0 : sin(PI * clamp(m)) * (steady ? 0.5 : 1),
       e = smooth(0.1, 0.95, m)
-    const viewA = pose(A, f, 1 - 0.42 * smooth(0, 0.7, m), sway),
-      viewB = same ? pose(B, f, 1, sway) : pose(B, f, 1 + 0.4 * (1 - smooth(0.25, 1, m)), sway)
+    const viewA = steady ? pose(A, f, 1, [0, 0]) : pose(A, f, 1 - 0.42 * smooth(0, 0.7, m), sway),
+      viewB = same ? pose(B, f, 1, sway) : pose(B, f, 1 + (steady ? 0.16 : 0.4) * (1 - smooth(0.25, 1, m)), sway)
     const viewS = orbit(new Float32Array(16), 0, { yaw: clock * 0.05 + sway[0] * 2, pitch: 0.12 + sway[1] * 2, dist: lerp(3.3, 1.7, smooth(0, 1, m)), roll: 0.12 })
     const key = from.name + to.name
     const drift = [sway[0] * 2.4, -sway[1] * 2 + travel * 0.35, travel * 1.1 + clock * 0.05, sway[0] * 0.12]
-    const shift = same ? B.shift : [lerp(A.shift[0], B.shift[0], e), lerp(A.shift[1], B.shift[1], e)]
+    const shift = same || steady ? B.shift : [lerp(A.shift[0], B.shift[0], e), lerp(A.shift[1], B.shift[1], e)]
     const keep = last && last.key === key ? last : null
     const now = { key, viewA, viewB, viewS, drift, shift, m, clock }
     const was = keep ?? now
@@ -381,7 +387,7 @@ export function director() {
         fade: ground,
       },
       screen: pictured && pictured[1] > 0 ? { ...pictured[0].screen, here: pictured[1], view: pictured[0] === A && !same ? viewA : viewB } : null,
-      film: { glow: blend('glow') * (1 + 0.1 * rush), exposure: blend('exposure'), split: 0.0006 + 0.008 * rush + 0.006 * min(1, speed), fade },
+      film: { glow: blend('glow') * (1 + 0.1 * rush), exposure: blend('exposure'), split: 0.0006 + 0.008 * rush + 0.006 * min(1, speed) },
       marks: { at: mark.marks, view: mark === B ? viewB : viewA, shift, groups: mark.groups, step: mark.step ?? 0, name: mark === B ? to.name : from.name },
     }
   }

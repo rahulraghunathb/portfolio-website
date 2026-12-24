@@ -177,10 +177,41 @@
   color: #ffb27c;
 }
 
+/* ---------- From the opening into the dust ----------
+   The opening stays in place under the start of this section while its last frame turns
+   into dust. Its own length and everything before that frame stay as they are. */
+:root {
+  --before: 100svh; /* room for the way back, when the page moves faster than the dust */
+  --lead: 130svh; /* the change itself */
+}
+html.enhanced #intro:not(.passed) .stage {
+  margin-bottom: calc(-1 * (var(--lead) + 150svh));
+}
+/* The words crumble from left to right, in step with the dust that takes off from them. */
+#intro.leaving .reveal {
+  mask-image: var(--grains), linear-gradient(#000, #000);
+  mask-position:
+    var(--front) 0,
+    calc(var(--front) + 139px) 0;
+  mask-repeat: repeat-y, no-repeat;
+  mask-size:
+    140px 128px,
+    100% 100%;
+}
+
 /* ---------- The flight ---------- */
 html.enhanced .cosmos:not([data-flat]) {
   --words: clamp(240px, 31vw, 620px);
+  margin-top: calc(-100svh - var(--before));
+  /* Until the change is over, the opening shows through. */
+  background: linear-gradient(#02050d, #02050d) 0 calc(var(--before) + var(--lead) + 100svh) / 100% 100% no-repeat;
   touch-action: pan-y;
+  pointer-events: none;
+
+  &.open,
+  .education {
+    pointer-events: auto;
+  }
 
   .cosmos-view {
     position: sticky;
@@ -188,13 +219,22 @@ html.enhanced .cosmos:not([data-flat]) {
     display: block;
     height: 100svh;
     margin-bottom: -100svh;
+  }
+  /* Plain darkness, for as long as there is no dust to show. */
+  .cosmos-view::before {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 100lvh;
     background: radial-gradient(90% 80% at 63% 46%, #0a1a44 0, #040a1c 55%, #02040b 100%);
+    content: '';
+    opacity: var(--dark, 0);
   }
   .cosmos-view canvas {
     position: absolute;
     top: 0;
     left: 0;
     display: block;
+    visibility: hidden;
     width: 100%;
     height: 100lvh;
     opacity: 0;
@@ -202,6 +242,9 @@ html.enhanced .cosmos:not([data-flat]) {
   }
   .cosmos-view.lit canvas {
     opacity: 1;
+  }
+  .cosmos-view.live canvas {
+    visibility: visible;
   }
   /* The dust behind the words and the tabs falls into shadow. The labels stay above it. */
   .cosmos-view::after {
@@ -239,10 +282,26 @@ html.enhanced .cosmos:not([data-flat]) {
     height: 100svh;
     padding: 0;
     pointer-events: none;
+    transition: opacity 0.35s;
   }
-  /* The tracks run behind the words, so the words leave with the last of them. */
+  /* The words and their shadow wait until the dust has arrived. */
+  &:not(.arrived) {
+    .skill-stage,
+    .cosmos-view::after {
+      opacity: 0;
+    }
+    .skill-stage * {
+      pointer-events: none;
+    }
+  }
+  .skills {
+    scroll-margin-top: calc(-1 * (var(--before) + var(--lead)));
+  }
+  /* The tracks start where the change is over. They run behind the words, so the words leave
+     with the last of them. */
   .skill-stage + .track {
-    margin-top: -100svh;
+    margin-top: calc(var(--before) + var(--lead) - 100svh);
+    scroll-margin-top: 0;
   }
   .track {
     height: calc(var(--long) * 100svh);
@@ -585,6 +644,10 @@ html.enhanced .cosmos:not([data-flat]) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --before: 0svh;
+    --lead: 70svh;
+  }
   html.enhanced .cosmos:not([data-flat]) {
     .track {
       height: 100svh;

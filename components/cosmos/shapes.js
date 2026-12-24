@@ -1456,10 +1456,61 @@ function emblem(n, r, { emblem: data }) {
   return { cloud: c, lines }
 }
 
+/* The last frame of the section above: its words, and the sun below them with its flames.
+   It is flat and stands right in front of the camera. In place of a normal, each dot carries
+   the moment it sets off: words from left to right, then whatever the darkness gets to. */
+export const OPENING = { dist: 3.2, from: 0.04, long: 0.22 }
+// When the darkness arrives, by distance from the edge of the sun in screen heights.
+export const DUSK = [
+  [-0.17, 0.72],
+  [0, 0.5],
+  [0.008, 0.44],
+  [0.2, 0.38],
+  [0.5, 0.33],
+  [1.2, 0.12],
+]
+const due = (g) => DUSK.slice(1).reduce((t, [to, late], i) => lerp(t, late, clamp((g - DUSK[i][0]) / (to - DUSK[i][0]))), DUSK[0][1])
+
+function opening(n, r, { opening: seen }) {
+  const c = new Cloud(n, r)
+  const { w, h, tall, top, left, right, words } = seen
+  // One pixel of the page at that distance, and as the size of a dot.
+  const pixel = (2 * OPENING.dist * Math.tan((17.5 * PI) / 180)) / tall,
+    dot = pixel / 0.00486
+  const put = (x, y, colour, energy, size, start) => {
+    const t = clamp(start, 0.01, 0.72) * 127
+    c.add((x - w / 2) * pixel, (tall / 2 - y) * pixel, 0, [floor(t) / 127, t - floor(t), 0], colour, energy, size * dot, { kind: 6 })
+  }
+  const share = [0.66, 0.12, 0.22]
+  words.forEach((ink, q) => {
+    const all = ink.length / 2,
+      dots = floor(n * 0.42 * share[q]),
+      size = clamp(0.75 * sqrt(all / dots), 0.75, 2.2)
+    for (let i = 0; all && i < dots; i++) {
+      const a = floor(r() * all) * 2,
+        x = ink[a] + r(),
+        y = top + ink[a + 1] + r()
+      put(x, y, blend([214, 226, 255], [255, 255, 255], r()), 1.7 + r() * 0.9, size, OPENING.from + (OPENING.long * (x - left)) / (right - left) + (r() - 0.5) * 0.03)
+    }
+  })
+  const wide = max(w * 0.77, h * 0.84),
+    middle = h * 0.842 + wide
+  while (c.n < n) {
+    const x = w * (r() * 1.04 - 0.02),
+      y = h * (0.36 + r() * 0.67)
+    const g = (hypot(x - w / 2, y - middle) - wide) / h
+    if (r() > (g < 0 ? 1 : 0.8 * exp(-g * 7))) continue
+    const heat = r()
+    const colour = g < 0 ? blend([255, 138, 48], [255, 232, 190], heat) : blend([255, 104, 34], [255, 186, 108], heat)
+    put(x, y, colour, g < 0 ? 0.9 + heat : 0.6 + heat * 0.7, 1 + r() ** 5 * 1.6, due(g) + (r() - 0.5) * 0.07)
+  }
+  return { cloud: c }
+}
+
 /* ---------- Packing ---------- */
 
-const FORMS = { scatter, galaxy, brain, solids, council, desk, skyline, chess, emblem }
-const SEEDS = { scatter: 11, galaxy: 23, brain: 5, solids: 41, council: 77, desk: 8, skyline: 64, chess: 32, emblem: 19 }
+const FORMS = { scatter, opening, galaxy, brain, solids, council, desk, skyline, chess, emblem }
+const SEEDS = { scatter: 11, opening: 3, galaxy: 23, brain: 5, solids: 41, council: 77, desk: 8, skyline: 64, chess: 32, emblem: 19 }
 
 const spread = (v) => {
   v = (v | (v << 16)) & 0x030000ff

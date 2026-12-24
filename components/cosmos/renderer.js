@@ -8,7 +8,7 @@ const LENS = { near: 0.05, far: 40 }
 
 export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl2', {
-    alpha: false,
+    alpha: true,
     antialias: false,
     depth: false,
     stencil: false,
@@ -47,7 +47,6 @@ export function createRenderer(canvas) {
     ['copy', glsl.fullVertex, glsl.copyFragment],
     ['down', glsl.fullVertex, glsl.downFragment],
     ['up', glsl.fullVertex, glsl.upFragment],
-    ['keep', glsl.fullVertex, glsl.keepFragment],
     ['finish', glsl.fullVertex, glsl.finishFragment],
   ]
 
@@ -133,7 +132,12 @@ export function createRenderer(canvas) {
     attach(9, forms.get('scatter') ?? forms.get(b))
   }
   function upload(form) {
-    if (forms.has(form.name)) return
+    // Only the opening ever comes twice, because it follows the size of the window.
+    if (forms.has(form.name)) {
+      if (form.name !== 'opening') return
+      gl.deleteBuffer(forms.get(form.name).points)
+      bound = ''
+    }
     gl.bindVertexArray(null)
     const entry = { count: form.count, points: buffer(form.points), segments: form.segments, threads: null }
     if (form.segments) {
@@ -196,62 +200,6 @@ export function createRenderer(canvas) {
         smoothing.TEXTURE_MAX_ANISOTROPY_EXT,
         Math.min(8, gl.getParameter(smoothing.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
       )
-  }
-
-  /* The last row of pixels of another canvas, so that this picture can carry on from it. */
-  const ROW = 512
-  let row = null
-  function follow(source) {
-    if (row?.broken || !source.width || source.height < 2) return
-    const look = (near) => {
-      for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, near ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR)
-    }
-    gl.activeTexture(gl.TEXTURE0)
-    const first = !row
-    if (first) {
-      const sides = [0, 1].map(() => {
-        const tex = gl.createTexture()
-        gl.bindTexture(gl.TEXTURE_2D, tex)
-        gl.texStorage2D(gl.TEXTURE_2D, 10, gl.RGBA8, ROW, 1)
-        look()
-        const fbo = gl.createFramebuffer()
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
-        gl.clearColor(0, 0, 0, 0)
-        gl.clear(gl.COLOR_BUFFER_BIT)
-        gl.generateMipmap(gl.TEXTURE_2D)
-        return { tex, fbo, w: ROW, h: 1 }
-      })
-      row = { sides, raw: gl.createTexture(), broken: false }
-      while (gl.getError());
-    }
-    gl.bindTexture(gl.TEXTURE_2D, row.raw)
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
-    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, source.height - 2)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, source.width, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, source)
-    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0)
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
-    if (first && gl.getError()) {
-      row.broken = true
-      return
-    }
-    look()
-    gl.generateMipmap(gl.TEXTURE_2D)
-    row.sides.reverse()
-    gl.disable(gl.DEPTH_TEST)
-    gl.disable(gl.BLEND)
-    gl.bindVertexArray(none)
-    onto(row.sides[0])
-    take('keep')
-    read(0, row.raw)
-    read(1, row.sides[1].tex)
-    sampler('fresh', 0)
-    sampler('old', 1)
-    f1('level', Math.max(0, Math.log2(source.width / ROW)))
-    pass()
-    read(0, row.sides[0].tex)
-    gl.generateMipmap(gl.TEXTURE_2D)
   }
 
   /* Drawing surfaces */
@@ -320,7 +268,8 @@ export function createRenderer(canvas) {
       b = forms.get(to.form)
     groups.set(from.groups, 0)
     groups.set(to.groups, 72)
-    const [fx, fy] = s.focal
+    const [fx, fy] = s.focal,
+      over = s.over ?? [1, 1, 1, 0]
     const common = () => {
       f4('lens', fx, fy, LENS.near, LENS.far)
       f2('pixels', W, H)
@@ -375,6 +324,7 @@ export function createRenderer(canvas) {
     f3('hueA', s.haze.a)
     f3('hueB', s.haze.b)
     f3('hueC', s.haze.c)
+    f4('over', ...over)
     pass()
 
     onto(scene)
@@ -455,6 +405,7 @@ export function createRenderer(canvas) {
     f3('hueB', s.motes.b)
     f1('clock', s.time)
     f1('fade', s.motes.fade)
+    f1('most', s.motes.most ?? 1)
     gl.bindVertexArray(motes)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.motes.count)
 
@@ -499,17 +450,13 @@ export function createRenderer(canvas) {
     gl.disable(gl.BLEND)
     onto(null)
     take('finish')
-    const joined = row && !row.broken && s.join
     read(0, scene.tex)
     read(1, glow[0].tex)
-    read(2, joined ? row.sides[0].tex : glow[0].tex)
     sampler('scene', 0)
     sampler('bloom', 1)
-    sampler('edge', 2)
-    if (joined) f4('join', ...s.join)
-    else f4('join', 0, 0, 0, 1)
     f4('film', s.film.glow, s.film.exposure, s.film.split, s.time)
-    f4('frame', W / H, s.haze.x, s.haze.y, s.film.fade)
+    f1('ratio', W / H)
+    f4('over', ...over)
     pass()
   }
 
@@ -518,7 +465,6 @@ export function createRenderer(canvas) {
     ready,
     upload,
     monitor,
-    follow,
     resize,
     draw,
     has: (name) => forms.has(name),
@@ -534,7 +480,6 @@ export function createRenderer(canvas) {
       }
       for (const e of Object.values(programs)) gl.deleteProgram(e.p)
       if (picture) gl.deleteTexture(picture)
-      if (row) [row.raw, ...row.sides.map((s) => s.tex)].forEach((t) => gl.deleteTexture(t))
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     },
   }

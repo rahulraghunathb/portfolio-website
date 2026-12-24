@@ -50,9 +50,15 @@ export function CosmosMount() {
   useEffect(() => {
     const stop = new AbortController()
     holdPlace(stop.signal)
-    import('./engine.js').then(({ mountCosmos }) => {
-      if (!stop.signal.aborted) mountCosmos(document.querySelector('.cosmos'), stop.signal)
-    })
+    import('./engine.js')
+      .then(({ mountCosmos }) => {
+        if (!stop.signal.aborted) mountCosmos(document.querySelector('.cosmos'), stop.signal)
+      })
+      .catch(() => {
+        // Then the opening scrolls away as a whole and the words follow as a plain page.
+        document.querySelector('.cosmos')?.setAttribute('data-flat', '')
+        document.querySelector('#intro')?.classList.add('passed')
+      })
     return () => stop.abort()
   }, [])
   return null
