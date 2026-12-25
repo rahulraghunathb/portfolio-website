@@ -1,20 +1,21 @@
+import type { CSSProperties } from 'react'
 import Image from 'next/image'
 import {
-  ArrowRight,
   ArrowUpRight,
   ArrowDown,
-  ChevronRight,
-  Plus,
-  X,
   FileSpreadsheet,
   GraduationCap,
   RotateCcw,
+  TrendingDown,
+  TrendingUp,
 } from 'lucide-react'
-import { cases, modules } from '@/content/cases'
+import { AREAS, type Area, type Kpi } from '@/content/work'
 import { SIDE_PROJECTS } from '@/content/site'
 import { HERO } from '@/content/hero'
 import { EXPERIENCE } from '@/content/experience'
+import { Demo, Fitting } from './demos'
 import './path.css'
+import './work.css'
 
 function Company({ name }: { name: string }) {
   const brand = EXPERIENCE.find((c) => c.name === name)
@@ -32,79 +33,83 @@ function Company({ name }: { name: string }) {
     </a>
   )
 }
-function Case({ entry, i }: { entry: (typeof cases)[number]; i: number }) {
-  const id = 'case-' + i
+const ARROW = { up: TrendingUp, down: TrendingDown }
+function Kpis({ kpis }: { kpis: Kpi[] }) {
   return (
-    <article className="case" id={id} aria-labelledby={id + '-title'} hidden={i !== 0}>
-      <Company name={entry.company} />
-      <h3 id={id + '-title'}>{entry.question}</h3>
-      <p>{entry.summary}</p>
-      <div className="result">
-        <strong>{entry.value}</strong>
-        <span>{entry.measure}</span>
+    <ul className="kpis" aria-label="What it moves">
+      {kpis.map(([direction, name], i) => {
+        const Arrow = ARROW[direction]
+        return (
+          <li key={name} className={direction} style={{ '--i': i } as CSSProperties}>
+            <Arrow aria-hidden="true" />
+            <span className="unseen">{direction === 'up' ? 'Higher: ' : 'Lower: '}</span>
+            {name}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+function AreaCard({ area }: { area: Area }) {
+  return (
+    <article className={'area ' + area.size} id={'work-' + area.id} aria-labelledby={'title-' + area.id}>
+      <Demo id={area.id} />
+      <div className="area-text" data-rise>
+        <span className="kicker">{area.label}</span>
+        <h4 id={'title-' + area.id}>{area.title}</h4>
+        <p>{area.text}</p>
+        {area.proof && (
+          <div className="figures">
+            {area.proof.map((proof) => (
+              <p key={proof.value}>
+                <strong>{proof.value}</strong>
+                <span>{proof.label}</span>
+              </p>
+            ))}
+          </div>
+        )}
+        <Kpis kpis={area.kpis} />
+        {area.covers && <p className="covers">{area.covers.join(' · ')}</p>}
+        {area.links && (
+          <p className="area-links">
+            {area.links.map(([name, href]) => (
+              <a key={href} href={href} target="_blank" rel="noopener">
+                {name} <ArrowUpRight aria-hidden="true" />
+              </a>
+            ))}
+          </p>
+        )}
       </div>
-      <button className="story-link" aria-haspopup="dialog" aria-controls={'story-' + i}>
-        Read the case study <ArrowUpRight size={17} />
-      </button>
-      <dialog id={'story-' + i} aria-labelledby={id + '-heading'}>
-        <div className="sheet">
-          <div className="sheet-head">
-            <span className="kicker">
-              {entry.company} / 0{i + 1}
-            </span>
-            <form method="dialog">
-              <button aria-label="Close case study">
-                <X size={22} />
-              </button>
-            </form>
-          </div>
-          <div className="sheet-copy">
-            <h2 id={id + '-heading'}>{entry.title}</h2>
-            <p>{entry.tension}</p>
-            <h4>What I built</h4>
-            <p>{entry.decision}</p>
-            <ol className="flow">
-              {entry.flow.map((step, n) => (
-                <li key={step}>
-                  <span className="kicker">0{n + 1}</span>
-                  {step}
-                  {n < 2 && <ChevronRight size={17} />}
-                </li>
-              ))}
-            </ol>
-            <h4>What changed</h4>
-            <p>{entry.evidence}</p>
-            <p className="tags">{entry.tags}</p>
-            <button className="next-case" data-next={(i + 1) % cases.length}>
-              <span>Next case</span>
-              {cases[(i + 1) % cases.length].title} <ArrowRight size={21} />
-            </button>
-          </div>
-        </div>
-      </dialog>
     </article>
   )
 }
 
-/* Every company with its roles, newest first. */
+/* Every company with its roles, newest first, and then what he worked on there. */
 function Path() {
   return (
     <ol className="path">
       {EXPERIENCE.map((company) => (
-        <li className="employer" key={company.name}>
-          <div className="employer-name" data-rise>
-            <Company name={company.name} />
-            <span>{company.place}</span>
+        <li className="company-block" key={company.name}>
+          <div className="employer">
+            <div className="employer-name" data-rise>
+              <Company name={company.name} />
+              <span>{company.place}</span>
+            </div>
+            <ol className="roles">
+              {company.roles.map((role) => (
+                <li className={'role' + (role.current ? ' now' : '')} key={role.title} data-rise>
+                  <h3>{role.title}</h3>
+                  <span className="kicker">{role.period}</span>
+                  <p>{role.summary}</p>
+                </li>
+              ))}
+            </ol>
           </div>
-          <ol className="roles">
-            {company.roles.map((role) => (
-              <li className={'role' + (role.current ? ' now' : '')} key={role.title} data-rise>
-                <h3>{role.title}</h3>
-                <span className="kicker">{role.period}</span>
-                <p>{role.summary}</p>
-              </li>
+          <div className="areas">
+            {(AREAS[company.name] ?? []).map((area) => (
+              <AreaCard key={area.id} area={area} />
             ))}
-          </ol>
+          </div>
         </li>
       ))}
     </ol>
@@ -120,56 +125,12 @@ export function Work() {
           <span className="kicker">2023 – now</span>
         </div>
         <Path />
-        <div className="section-head cases-head" data-rise>
-          <h2>Selected work</h2>
-          <span className="kicker">2024 – 2026</span>
-        </div>
-        <div className="projects">
-          <div className="stories" aria-live="polite">
-            {cases.map((entry, i) => (
-              <Case entry={entry} key={entry.title} i={i} />
-            ))}
-          </div>
-          <div className="case-list" role="group" aria-label="Choose a project" data-rise>
-            {cases.map((entry, i) => (
-              <button key={entry.title} aria-pressed={i === 0} aria-controls={'case-' + i}>
-                <span className="kicker">0{i + 1}</span>
-                {entry.title}
-                <ArrowRight />
-              </button>
-            ))}
-          </div>
-        </div>
-        <details className="scope">
-          <summary>
-            My work across MRO360 <Plus />
-          </summary>
-          <div>
-            {modules.map(([title, description, products]) => (
-              <section key={title}>
-                <h3>{title}</h3>
-                <p>{description}</p>
-                <ul className="product-links">
-                  {products.map(([name, url]) => (
-                    <li key={name}>
-                      <a href={url} target="_blank" rel="noopener">
-                        {name} <ArrowUpRight size={16} />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-          <a href="https://www.verdantis.com/" target="_blank" rel="noopener">
-            Visit Verdantis <ArrowUpRight size={16} />
-          </a>
-        </details>
       </div>
     </section>
   )
 }
 
+const STYLEUP = 'https://style-up-ai-wine.vercel.app/'
 const samples = [
   ['Design', 6],
   ['Engineering', 12],
@@ -255,12 +216,28 @@ export function Lab() {
           <h2 id="projects-heading">Personal projects</h2>
           <span className="kicker">Independent</span>
         </div>
+        <article className="styleup" data-rise>
+          <Fitting />
+          <div>
+            <div className="project-title">
+              <h3>StyleUp AI</h3>
+              <span>Live</span>
+            </div>
+            <p>
+              Online shoppers can’t tell how something will look on them, so they guess. I built a fashion
+              store where you upload one portrait and see any item on yourself before you buy.
+            </p>
+            <a href={STYLEUP} target="_blank" rel="noopener">
+              Try StyleUp AI <ArrowUpRight size={16} />
+            </a>
+          </div>
+        </article>
         <div className="bench">
           <article data-rise>
             <SheetSample />
             <div className="project-title">
               <h3>Excel Lite</h3>
-              <span>57,000+ installs</span>
+              <span>71,000+ installs</span>
             </div>
             <p>
               I built a spreadsheet editor for VS Code. You can open, filter and edit a CSV without
@@ -305,9 +282,9 @@ export function About() {
             they’d do differently if they had it.
           </p>
           <p>
-            At Verdantis, that’s taken me into plants to sit with the people who plan repairs and buy parts.
-            I turn what I learn into prototypes, work with engineering and data science to build them, and
-            test them with the teams who’ll use them.
+            At Verdantis, that’s taken me into plants to sit with the people who plan repairs and buy parts,
+            and onto calls with clients in the US, the Middle East and Europe. I turn what I learn into
+            prototypes, build them with engineering and data science, and train the teams who’ll use them.
           </p>
           <p>
             Earlier, I helped build MacroCosmos from the engineering side. I took satellite products from

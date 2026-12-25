@@ -1,6 +1,7 @@
 import { Introduction, Contact } from '@/components/convergence/intro'
 import { Cosmos } from '@/components/cosmos/cosmos'
 import { Work, Lab, About } from '@/components/convergence/portfolio'
+import { Guide } from '@/components/convergence/guide'
 import { Interactions } from '@/components/convergence/interactions'
 
 export default function Home() {
@@ -17,6 +18,7 @@ export default function Home() {
         <About />
       </main>
       <Contact />
+      <Guide />
       <Interactions />
     </>
   )

@@ -87,6 +87,61 @@
   line-height: 1.4;
   letter-spacing: -0.008em;
 }
+/* What he can be hired for */
+.capabilities {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(16px, 1.7vw, 32px) clamp(20px, 2.4vw, 46px);
+  margin-top: clamp(24px, 2.6vw, 50px);
+}
+.capabilities div {
+  position: relative;
+  padding-top: clamp(11px, 0.95vw, 18px);
+}
+.capabilities div::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, #ff9a5c, #ff9a5c33 40%, #9fc0ff22);
+  transform-origin: 0 50%;
+  content: '';
+}
+.capabilities dt {
+  color: #fff;
+  font-size: clamp(18px, 1.42vw, 27px);
+  font-weight: 520;
+  letter-spacing: -0.028em;
+  line-height: 1.2;
+}
+.capabilities dd {
+  margin: 6px 0 0;
+  color: #a9badb;
+  font-size: clamp(14px, 1vw, 18px);
+  line-height: 1.42;
+  letter-spacing: -0.008em;
+  text-wrap: pretty;
+}
+/* The agents he works with */
+.crew {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(12px, 1.15vw, 22px) clamp(16px, 1.8vw, 34px);
+  margin-top: clamp(20px, 2vw, 36px) !important;
+}
+.crew strong {
+  display: block;
+  color: #fff;
+  font-size: clamp(15px, 1.12vw, 20px);
+  font-weight: 540;
+  letter-spacing: -0.018em;
+}
+.crew span {
+  display: block;
+  margin-top: 2px;
+  color: #a9badb;
+  font-size: clamp(13px, 0.92vw, 16px);
+  line-height: 1.36;
+}
 .out {
   min-height: 44px;
   margin-top: 14px;
@@ -320,7 +375,12 @@ html.enhanced .cosmos:not([data-flat]) {
     margin: 0;
   }
   .skill-opening {
-    width: min(39vw, 700px);
+    width: min(41vw, 800px);
+  }
+  .skill-opening h2 {
+    font-size: clamp(40px, 4.5vw, 86px);
+    line-height: 1;
+    text-wrap: balance;
   }
   .beats {
     display: grid;
@@ -370,6 +430,30 @@ html.enhanced .cosmos:not([data-flat]) {
       opacity 0.75s 0.2s,
       filter 0.75s 0.2s,
       transform 0.95s 0.2s var(--ease);
+  }
+  .capabilities div,
+  .crew li {
+    opacity: 0;
+    transform: translateY(20px);
+    transition:
+      opacity 0.25s,
+      transform 0.3s;
+  }
+  .capabilities div::before {
+    transform: scaleX(0);
+    transition: transform 0.4s;
+  }
+  .skill-opening.on .capabilities div,
+  .beat.on .crew li {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.7s calc(0.5s + var(--i) * 110ms),
+      transform 0.95s calc(0.5s + var(--i) * 110ms) var(--ease);
+  }
+  .skill-opening.on .capabilities div::before {
+    transform: none;
+    transition: transform 1.2s calc(0.55s + var(--i) * 110ms) var(--ease);
   }
   .beat.on > .proof,
   .beat.on > .out {
@@ -544,6 +628,29 @@ html.enhanced .cosmos:not([data-flat]) {
       font-size: clamp(15px, 4.1vw, 24px);
       line-height: 1.4;
     }
+    .skill-opening h2 {
+      font-size: clamp(33px, 9.4vw, 72px);
+    }
+    .capabilities,
+    .crew {
+      gap: 12px 16px;
+      margin-top: 16px !important;
+    }
+    .capabilities div {
+      padding-top: 9px;
+    }
+    .capabilities dt {
+      font-size: clamp(16px, 4.3vw, 26px);
+    }
+    .capabilities dd,
+    .crew span {
+      margin-top: 2px;
+      font-size: clamp(12px, 3.25vw, 19px);
+      line-height: 1.32;
+    }
+    .crew strong {
+      font-size: clamp(14px, 3.8vw, 22px);
+    }
     .proof {
       gap: 12px;
       margin-top: 14px !important;
@@ -618,6 +725,27 @@ html.enhanced .cosmos:not([data-flat]) {
       margin-top: 8px;
       font-size: 14px;
       line-height: 1.36;
+    }
+    .skill-opening h2 {
+      font-size: 30px;
+    }
+    .capabilities,
+    .crew {
+      gap: 6px 16px;
+      margin-top: 8px !important;
+    }
+    .capabilities div {
+      padding-top: 5px;
+    }
+    .capabilities dt,
+    .crew strong {
+      font-size: 14px;
+    }
+    .capabilities dd,
+    .crew span {
+      margin-top: 0;
+      font-size: 11px;
+      line-height: 1.28;
     }
     .proof {
       margin-top: 8px !important;

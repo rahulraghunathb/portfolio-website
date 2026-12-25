@@ -44,67 +44,6 @@ export function mountPortfolio(signal) {
   )
   all('[data-rise]').forEach((el) => observer.observe(el))
   document.documentElement.classList.add('enhanced')
-  const options = all('.case-list button')
-  const articles = all('.stories article')
-  const dialogs = all('.stories dialog')
-  const links = all('.story-link')
-  let current = 0
-  function select(index, scroll) {
-    const panel = articles[index]
-    current = index
-    options.forEach((button, i) => {
-      button.setAttribute('aria-pressed', String(i === index))
-      articles[i].hidden = i !== index
-    })
-    if (!reduced.matches) {
-      const parts = panel.querySelectorAll('.company,h3,.case>p,.result,.story-link')
-      parts.forEach((part, i) => {
-        part.getAnimations().forEach((a) => a.cancel())
-        part.animate(
-          [
-            { transform: 'translateY(14px)', opacity: 0 },
-            { transform: 'none', opacity: 1 },
-          ],
-          { duration: 440, delay: i * 43, easing: 'cubic-bezier(.18,.8,.18,1)', fill: 'backwards' },
-        )
-      })
-    }
-    if (scroll && (innerWidth <= 740 || panel.getBoundingClientRect().top < 0)) {
-      panel.scrollIntoView({ behavior: behaviour(), block: 'start' })
-    }
-  }
-  function show(index) {
-    const target = dialogs[index]
-    target.showModal()
-    target.scrollTop = 0
-  }
-  options.forEach((button, i) => {
-    listen(button, 'click', () => select(i, true))
-    listen(button, 'keydown', (e) => {
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
-      e.preventDefault()
-      const n = options.length
-      const next =
-        e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + n) % n
-      select(next, false)
-      options[next].focus()
-    })
-    listen(links[i], 'click', () => show(i))
-    const dialog = dialogs[i]
-    listen(dialog, 'click', (e) => {
-      if (e.target === dialog) dialog.close()
-    })
-    listen(dialog, 'close', () => {
-      if (current === i && !dialogs.some((item) => item.open)) links[i].focus({ preventScroll: true })
-    })
-    const next = dialog.querySelector('.next-case')
-    listen(next, 'click', () => {
-      const n = Number(next.dataset.next)
-      dialog.close()
-      select(n, false)
-      show(n)
-    })
-  })
   const body = get('.grid-demo tbody')
   const rows = Array.from(body.rows)
   const sort = get('.sort')

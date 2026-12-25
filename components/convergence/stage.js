@@ -60,7 +60,6 @@ export function mountStage(signal) {
       seed: 4.1,
       z: 0.34,
     },
-    { wide: [0.5, 0.489, 0.219], tall: [0.5, 0.474, 0.232], tint: [1, 0.247, 0.028], seed: 0.2, z: 1 },
     {
       wide: [0.844, 0.329, 0.133],
       tall: [0.764, 0.7, 0.147],
@@ -164,7 +163,7 @@ export function mountStage(signal) {
     // End just inside the sticky section even at fractional browser zoom.
     span = Math.max(1, intro.offsetHeight - height - 2)
     // Match the interactive area to each photosphere as well as its label.
-    const size = ratio <= 1 ? Math.min(width, height * 0.62) : Math.min(height, width * 0.615)
+    const size = measure()
     labels.forEach((label, i) => {
       const preset = ratio <= 1 ? bodies[i].tall : bodies[i].wide
       label.style.setProperty('--diameter', size * 2 * preset[2] + 'px')
@@ -179,20 +178,22 @@ export function mountStage(signal) {
     mark()
   }
 
+  const measure = () => (ratio <= 1 ? Math.min(width, height * 0.62) : Math.min(height, width * 0.615))
+  // When each star starts to fall, and how long after the first one it is gone.
+  const delays = [0.03, -0.05, -0.01, 0.07]
+
   function frameBody(i, p, t) {
-    const b = bodies[i],
-      portrait = ratio <= 1
-    const [u, v, r] = portrait ? b.tall : b.wide
-    const size = portrait ? Math.min(width, height * 0.62) : Math.min(height, width * 0.615)
-    const radius = size * r
+    const b = bodies[i]
+    const [u, v, r] = ratio <= 1 ? b.tall : b.wide
+    const size = measure()
     const phase = b.seed * 1.7
-    const delay = [0.015, -0.024, 0, -0.006, 0.038][i]
-    const center = i === 2
-    const pull = smooth(0.048, 0.56 + delay, p)
-    const accel = pull ** 1.67
+    const pull = smooth(0.04, 0.56 + delays[i], p)
+    const accel = pull ** 1.75
     const push = Math.sin(Math.PI * smooth(0, 0.29, p)) * 0.06
-    const angle = center ? 0 : (1.31 - 0.15 * b.z) * pull ** 1.57
+    const angle = (2.5 - 0.5 * b.z) * pull ** 2.1
     const local = (1 + push) * (1 - accel)
+    // The orbit sinks into the plane of the disk on its way in.
+    const flat = 1 - 0.5 * smooth(0.35, 0.95, pull)
     const x0 = (u - 0.5) * width,
       y0 = (v - 0.49) * height
     const drift = (motion.matches ? 0 : 1) * local
@@ -202,33 +203,57 @@ export function mountStage(signal) {
       drift * (Math.cos(t * 0.19 + phase) * size * 0.008 - mouse.x * 42 * b.z)
     const y =
       cy +
-      (y0 * Math.cos(angle) + x0 * Math.sin(angle)) * local +
+      (y0 * Math.cos(angle) + x0 * Math.sin(angle)) * local * flat +
       drift * (Math.sin(t * 0.27 + phase) * size * 0.011 - mouse.y * 36 * b.z)
-    // A staggered close pass strips the less massive stars. The core compresses
-    // briefly before rebounding, with spin preserved through coalescence.
-    const stretch = Math.sin(Math.PI * accel)
-    const scale = center ? 1 - 0.4 * accel - 0.22 * smooth(0.4, 0.545, p) : 1 - 0.82 * accel
     return {
       ...b,
       x,
       y,
-      radius: radius * scale * (1 + 0.1 * focus[i]),
-      alpha: center ? 1 - smooth(0.51, 0.561, p) : 1 - smooth(0.391 + delay, 0.526 + delay, p),
-      heat: smooth(0.245, 0.54, p) * 0.82,
-      stretch: center ? 0.055 * stretch : 0.48 * stretch,
-      rotation: center ? 1.5 * accel : Math.atan2(cy - y, cx - x),
+      radius: size * r * (1 - 0.9 * accel) * (1 + 0.1 * focus[i]),
+      alpha: 1 - smooth(0.375 + delays[i], 0.5 + delays[i], p),
+      heat: smooth(0.2, 0.5, p) * 0.82,
+      // The side that faces the hole is pulled harder, which draws the star out.
+      stretch: 1.15 * smooth(0.12, 0.92, pull),
+      rotation: Math.atan2(cy - y, cx - x),
       focus: focus[i],
-      fusion: center ? smooth(0.36, 0.5, p) * 0.56 : 0,
     }
   }
 
-  function backdrop(t, p) {
+  /* The hole grows a little with each star it takes. Then the camera falls towards it,
+     until its edge lies along the bottom of the screen. */
+  function frameHole(p, t) {
+    const near = smooth(0.672, 0.917, p)
+    let fed = 0,
+      flare = 0
+    for (const delay of delays) {
+      fed += smooth(0.44 + delay, 0.55 + delay, p)
+      flare += smooth(0.44 + delay, 0.51 + delay, p) * (1 - smooth(0.52 + delay, 0.63 + delay, p))
+    }
+    flare = Math.min(1.2, flare * 0.6)
+    const breath = motion.matches ? 0 : 0.012 * Math.sin(t * 0.8)
+    const small = measure() * 0.084 * (1 + 0.115 * fed + 0.05 * flare + breath)
+    const wide = Math.max(width * 0.77, height * 0.84)
+    const radius = small * (wide / small) ** near
+    const away = 1 - near
+    return {
+      x: cx - mouse.x * (20 * near + 26 * away),
+      y: lerp(cy - small - mouse.y * 22 * away, height * 0.842, near) + radius,
+      radius,
+      near,
+      flare,
+      light: 0.92 + 0.09 * fed,
+    }
+  }
+
+  function backdrop(t, p, hole) {
     dust.clearRect(0, 0, width, height)
-    const warp = smooth(0.5, 0.748, p)
+    // First everything drifts inwards, then the fall towards the hole draws it apart again.
+    const inward = smooth(0.06, 0.62, p)
+    const warp = smooth(0.62, 0.86, p)
     const impulse = Math.sin(Math.PI * warp)
     sky.style.transform =
       'scale(' +
-      (1.055 + 0.18 * warp + 0.065 * impulse) +
+      (1.235 - 0.17 * inward * (1 - warp) + 0.065 * impulse) +
       ') translate(' +
       -mouse.x * 8 +
       'px,' +
@@ -236,11 +261,40 @@ export function mountStage(signal) {
       'px)'
     dust.fillStyle = '#dce9ff'
     dust.strokeStyle = '#c5d5ff'
+    const reach = Math.hypot(width, height) * 0.5
     for (const s of points) {
-      const dist = 1 + 0.32 * s.z * warp
-      const x = cx + s.x * (width + 50) * dist - mouse.x * 24 * s.z
-      const y = height * 0.5 + s.y * (height + 50) * dist - mouse.y * 24 * s.z
-      const intensity = (0.46 + 0.25 * Math.sin(t * 0.77 + s.phase)) * (0.25 + s.z * 0.75)
+      const spread = 1 + 0.32 * s.z
+      const sx = s.x * (width + 50) * spread,
+        sy = s.y * (height + 50) * spread
+      let x = cx + sx - mouse.x * 24 * s.z,
+        y = height * 0.5 + sy - mouse.y * 24 * s.z
+      let intensity = (0.46 + 0.25 * Math.sin(t * 0.77 + s.phase)) * (0.25 + s.z * 0.75)
+      if (inward > 0 && warp < 1) {
+        // Closer specks go first, along a spiral that tightens towards the centre.
+        const far = Math.hypot(sx, sy) / reach
+        const fall = clamp(inward * (1.75 - 0.8 * far) * (0.5 + 0.7 * s.z)) ** 1.6 * (1 - warp)
+        const turn = 2.6 * fall * fall,
+          left = 1 - fall
+        const dx = x - hole.x,
+          dy = y - cy
+        const cos = Math.cos(turn) * left,
+          sin = Math.sin(turn) * left
+        x = hole.x + dx * cos - dy * sin
+        y = cy + dy * cos + dx * sin
+        intensity *= clamp((1 - fall) * 2.4)
+        const speed = Math.sin(Math.PI * Math.min(1, fall * 1.15)) * (1 - warp)
+        if (speed > 0.03 && intensity > 0.02) {
+          // A short tail along the spiral, against the direction of the fall.
+          const tx = -(dx * sin + dy * cos) * 0.09,
+            ty = (dx * cos - dy * sin) * 0.09
+          dust.globalAlpha = intensity * 0.8
+          dust.lineWidth = s.size * 0.6
+          dust.beginPath()
+          dust.moveTo(x, y)
+          dust.lineTo(x + ((x - hole.x) * 0.1 - tx) * speed, y + ((y - cy) * 0.1 - ty) * speed)
+          dust.stroke()
+        }
+      }
       dust.globalAlpha = intensity
       dust.fillRect(x, y, s.size, s.size)
       if (impulse > 0.01) {
@@ -269,14 +323,16 @@ export function mountStage(signal) {
     burst.restore()
   }
 
-  function effects(t, p, stars) {
+  const hot = ['#fff0d6', '#ffc27d', '#ff8f3a', '#ff6a1c', '#ffa45c', '#e8480e']
+  function effects(t, p, stars, hole) {
     burst.clearRect(0, 0, width, height)
     burst.globalCompositeOperation = 'lighter'
     const scale = Math.min(width, height)
-    if (p < 0.562) {
+    if (p < 0.66) {
       stars.forEach((b, i) => {
+        if (b.alpha < 0.01) return
         const colour = b.tint.map((c) => Math.round(32 + c * 223)).join(',')
-        const loss = smooth(0.085, 0.32, p) * (1 - smooth(0.42, 0.56, p))
+        const loss = smooth(0.085, 0.3, p) * b.alpha
         burst.fillStyle = 'rgb(' + colour + ')'
         for (let k = 0; k < 105; k++) {
           const s = points[k + i * 113],
@@ -289,7 +345,7 @@ export function mountStage(signal) {
           burst.globalAlpha = (1 - age) * b.alpha * 0.84
           burst.fillRect(x, y, size, size)
         }
-        if (i === 2 || !loss) return
+        if (!loss) return
         // Orbital wakes use earlier positions on the same path. The
         // particles travel with the inflow even when the viewer scrubs.
         const wake = []
@@ -305,7 +361,7 @@ export function mountStage(signal) {
             age = (s.z + t * 0.2) % 1
           const d = Math.floor(age * 29),
             a = wake[d],
-            b = wake[d + 1]
+            c = wake[d + 1]
           const w = (s.size + 0.27) * a.radius * (0.62 + 0.38 * age)
           const ox = w * Math.cos(s.phase + t * 0.1),
             oy = w * Math.sin(s.phase + t * 0.1)
@@ -313,44 +369,74 @@ export function mountStage(signal) {
           burst.globalAlpha = loss * (1 - age) * 0.72
           burst.beginPath()
           burst.moveTo(a.x + ox, a.y + oy)
-          burst.lineTo(b.x + ox, b.y + oy)
+          burst.lineTo(c.x + ox, c.y + oy)
           burst.stroke()
         }
       })
     }
-    if (p > 0.37 && p < 0.91) {
-      // A brief bright pulse leaves the streams visible until contact.
-      const peak = smooth(0.483, 0.549, p) * (1 - smooth(0.553, 0.618, p))
-      const fire = smooth(0.366, 0.548, p) * (1 - smooth(0.556, 0.706, p))
-      const age = smooth(0.543, 0.91, p)
-      flash(cx, cy, scale * (0.205 + fire * 0.32), '255,111,39', fire * 0.72)
-      flash(cx, cy, scale * (0.08 + peak * 0.58), '255,229,200', peak * 0.94)
-      flash(cx, cy, width * 0.77, '252,231,205', peak * 0.81, 0.024)
-      flash(cx, cy, width * 0.51, '255,252,240', peak, 0.007)
-      if (age > 0) {
-        const shock = age ** 0.42
-        const palette = ['#fff4de', '#ffd0a1', '#8eacff', '#ff8376', '#57f6eb', '#db9eff']
-        for (let k = 0; k < sparks.length; k++) {
-          const s = sparks[k],
-            pt = points[k]
-          const orbit = pt.z > 0.64
-          const speed = (scale * (0.24 + 1.92 * shock)) / (1 + 0.62 * Math.cos(pt.phase) * shock)
-          const distance = speed * (0.28 + 0.72 * s.speed)
-          const angle = pt.phase + (orbit ? 0.84 : 0.11) * shock
-          const x = Math.cos(angle) * distance,
-            y = Math.sin(angle) * distance * (orbit ? 0.26 : 1)
-          const dx = x * 0.96 + y * 0.28,
-            dy = y * 0.96 - x * 0.28
-          const tail = (0.15 + 0.41 * pt.size) * Math.exp(-6 * shock) + 0.0025
-          burst.strokeStyle = palette[k % 6]
-          burst.globalAlpha = (0.26 + 0.72 * s.speed) * (1 - age) ** 1.2
-          burst.lineWidth = s.size * (1.46 - 0.66 * shock)
-          burst.beginPath()
-          burst.moveTo(cx + dx * (1 - tail), cy + dy * (1 - tail))
-          burst.lineTo(cx + dx, cy + dy)
-          burst.stroke()
-        }
+    // Embers rush past while the camera falls.
+    const rush = smooth(0.655, 0.93, p)
+    if (rush > 0 && rush < 1) {
+      for (let k = 0; k < 420; k++) {
+        const s = sparks[k],
+          pt = points[k]
+        const age = clamp(rush * 1.5 - pt.z * 0.5)
+        if (!age || age === 1) continue
+        const distance = scale * (0.16 + 1.5 * age ** 1.7) * (0.35 + 0.65 * s.speed)
+        const dx = Math.cos(pt.phase) * distance,
+          dy = Math.sin(pt.phase) * distance
+        const tail = 0.05 + 0.22 * age
+        burst.strokeStyle = hot[k % 6]
+        burst.globalAlpha = Math.sin(Math.PI * age) * (0.2 + 0.6 * s.speed)
+        burst.lineWidth = s.size * (0.5 + age)
+        burst.beginPath()
+        burst.moveTo(cx + dx * (1 - tail), cy + dy * (1 - tail))
+        burst.lineTo(cx + dx, cy + dy)
+        burst.stroke()
       }
+    }
+    // Nothing shines out of the shadow itself. Wiping it once is far cheaper than a clip,
+    // which the graphics chip would apply again to each spark.
+    if (p > 0.06) {
+      burst.globalCompositeOperation = 'destination-out'
+      burst.globalAlpha = 1
+      burst.beginPath()
+      burst.arc(hole.x, hole.y, hole.radius, 0, tau)
+      burst.fill()
+      burst.globalCompositeOperation = 'lighter'
+    }
+    // Embers circle in the plane of the disk and slip over the edge.
+    const orbiting = (0.3 + 0.7 * smooth(0.12, 0.4, p)) * (1 - smooth(0.1, 0.5, hole.near))
+    if (orbiting > 0.01) {
+      const roll = -0.19,
+        cos = Math.cos(roll),
+        sin = Math.sin(roll)
+      const at = (age, phase) => {
+        const r = hole.radius * (1.15 + 4.6 * (1 - age) ** 1.5)
+        const a = phase + 7.5 * age * age + t * 0.12
+        const x = Math.cos(a) * r,
+          y = Math.sin(a) * r * 0.19
+        return [hole.x + x * cos - y * sin, hole.y + y * cos + x * sin, Math.sin(a), r]
+      }
+      for (let k = 0; k < 230; k++) {
+        const s = points[k + 400],
+          age = (s.z + t * 0.045 + p * 1.4) % 1
+        const [x, y, front, r] = at(age, s.phase)
+        // The far half passes behind the hole.
+        if (front < 0 && Math.abs(x - hole.x) < hole.radius * 1.25) continue
+        const [px, py] = at(Math.max(0, age - 0.012), s.phase)
+        burst.strokeStyle = hot[k % 6]
+        burst.lineWidth = 0.35 + s.size * 0.75
+        burst.globalAlpha = orbiting * Math.min(1, age * 6) * clamp((r / hole.radius - 1.1) * 4) * 0.62
+        burst.beginPath()
+        burst.moveTo(px, py)
+        burst.lineTo(x, y)
+        burst.stroke()
+      }
+    }
+    if (hole.flare > 0.01) {
+      flash(hole.x, hole.y, scale * (0.2 + hole.flare * 0.26), '255,104,32', hole.flare * 0.3)
+      flash(hole.x, hole.y, width * 0.6, '255,196,132', hole.flare * 0.34, 0.012)
     }
     burst.globalAlpha = 1
   }
@@ -399,7 +485,8 @@ export function mountStage(signal) {
     mouse.x = lerp(mouse.x, mouse.tx, ease)
     mouse.y = lerp(mouse.y, mouse.ty, ease)
     controls(p)
-    backdrop(t, p)
+    const hole = frameHole(p, t)
+    backdrop(t, p, hole)
     const stars = bodies.map((_, i) => {
       focus[i] = lerp(focus[i], active === i ? 1 : 0, ease)
       const body = frameBody(i, p, t)
@@ -415,30 +502,8 @@ export function mountStage(signal) {
       el.style.opacity = (1 - smooth(0.085, 0.227, p)) * (active !== -1 && active !== i ? 0.66 : 1)
       return body
     })
-    if (p < 0.502) render(width, height, t, stars, p, stars)
-    else {
-      const approach = smooth(0.686, 0.917, p)
-      const size = Math.min(width, height)
-      const ignition = smooth(0.535, 0.646, p)
-      const core = size * (0.076 + ignition * 0.104 + 0.016 * Math.sin(ignition * Math.PI))
-      const radius = lerp(core, Math.max(width * 0.77, height * 0.84), approach)
-      const top = lerp(cy - core, height * 0.842, approach)
-      const sun = {
-        seed: 3.8,
-        tint: [1, 0.255, 0.06],
-        alpha: smooth(0.502, 0.548, p),
-        focus: 0,
-        rotation: (1 - approach) * 2.5,
-        stretch: 0,
-        heat: 1 - ignition,
-        fusion: 0.93 * (1 - smooth(0.63, 0.806, p)),
-        x: cx - mouse.x * 20 * approach,
-        y: top + radius,
-        radius,
-      }
-      render(width, height, t, p < 0.562 ? [...stars, sun] : [sun], p, stars)
-    }
-    effects(t, p, stars)
+    render(width, height, t, stars, p, hole)
+    effects(t, p, stars, hole)
     const appear = smooth(0.738, 0.9, p)
     reveal.style.opacity = appear
     title.style.transform = 'scale(' + (1.28 - 0.28 * appear) + ') translateY(' + (1 - appear) * 18 + 'px)'

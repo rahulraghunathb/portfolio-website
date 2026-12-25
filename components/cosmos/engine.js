@@ -4,6 +4,7 @@
 import { createRenderer } from './renderer.js'
 import { director, frame, FORMS } from './scenes.js'
 import { onScreen, OPENING } from './shapes.js'
+import { crewScreen } from './crew-screen.js'
 import { readOpening } from './opening.js'
 import { clamp, lerp, smooth, mix3, through } from './math.js'
 
@@ -205,12 +206,9 @@ export function mountCosmos(root, signal) {
     renderer = canvas = null
     view.classList.remove('lit')
   }
-  // The picture for the curved screen. Without it, the screen just glows.
-  const picture = () =>
-    fetch('/cosmos/github-2025.png')
-      .then((answer) => answer.blob())
-      .then((file) => createImageBitmap(file))
-      .catch(() => new ImageData(new Uint8ClampedArray([14, 34, 66, 255]), 1, 1))
+  // The picture for the curved screen: his agents at work. It moves while the screen is in view.
+  let crew = null,
+    painted = -1
   async function raise() {
     if (raising || renderer || flat || signal.aborted) return
     raising = true
@@ -220,7 +218,9 @@ export function mountCosmos(root, signal) {
     try {
       if (!next) throw new Error('No WebGL2')
       await next.ready(() => wait(24))
-      next.monitor(onScreen, await picture())
+      crew ??= crewScreen(getComputedStyle(root).fontFamily, 'Mono, monospace')
+      next.monitor(onScreen, crew.paint(7.4))
+      painted = -1
     } catch (problem) {
       sheet.remove()
       raising = false
@@ -600,6 +600,11 @@ export function mountCosmos(root, signal) {
     const spin = reach * tanh(touch.spin / reach)
     touch.lean[0] = lerp(touch.lean[0], touch.x * touch.near * 0.07, ease * 0.6)
     touch.lean[1] = lerp(touch.lean[1], -touch.y * touch.near * 0.04, ease * 0.6)
+
+    if (crew && (to === 'desk' || (from === 'desk' && m < 1)) && !still && clock - painted > 0.066) {
+      painted = clock
+      renderer.repaint(crew.paint(clock))
+    }
 
     const s = compose(
       shot({

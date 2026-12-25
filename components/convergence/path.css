@@ -87,7 +87,7 @@
   content: '';
   transform-origin: 50% 0;
 }
-.employer:last-child .role:last-child::before {
+.employer .role:last-child::before {
   bottom: 24px;
   background: linear-gradient(#bc4310, #18181900);
 }
@@ -108,9 +108,6 @@
   box-shadow:
     0 0 0 5px #f26a1b24,
     0 0 22px 3px #f26a1b8a;
-}
-.cases-head {
-  margin-top: clamp(40px, 6vw, 110px);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -151,17 +148,9 @@
   .employer-name > span {
     margin-top: 10px;
   }
-  .employer + .employer {
-    margin-top: 14px;
-  }
   .role {
     grid-template-columns: 100%;
     gap: 8px;
-  }
-  /* Here the next company's logo stands below, so each line ends before it. */
-  .employer .role:last-child::before {
-    bottom: 24px;
-    background: linear-gradient(#bc4310, #18181900);
   }
   .role h3 {
     font-size: clamp(25px, 7vw, 38px);

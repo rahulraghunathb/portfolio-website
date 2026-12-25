@@ -1,0 +1,788 @@
+/* The AI guide: a ball in the corner, an island at the top, a cursor, a ring and one screen of charts. */
+.guide {
+  display: none;
+  letter-spacing: -0.014em;
+}
+.enhanced .guide.ready {
+  display: block;
+}
+/* Things that sit in the bottom right corner make room for the ball. */
+.enhanced {
+  --orb-room: calc(clamp(16px, 2vw, 34px) + 98px - var(--gutter));
+}
+.enhanced :is(#sound, .turn-hint, .footlinks a:last-child) {
+  margin-right: max(0px, var(--orb-room));
+}
+.orb-seat {
+  position: relative;
+  display: block;
+  flex: none;
+  border-radius: 50%;
+}
+.orb-seat canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.orb-seat canvas.plain {
+  background: radial-gradient(circle at 35% 28%, #ffd9b0, #f0691f 38%, #6a3fe0 76%, #0b1023);
+}
+
+.guide-orb {
+  position: fixed;
+  z-index: 40;
+  right: clamp(16px, 2vw, 34px);
+  bottom: clamp(16px, 2vw, 34px);
+  border-radius: 50%;
+  animation: orb-in 1s 0.6s var(--ease) both;
+}
+.guide-orb .orb-seat {
+  width: 74px;
+  height: 74px;
+  background: #0a0d18;
+  box-shadow:
+    0 0 0 4px #ffffff14,
+    0 12px 34px -6px #f0691f8c,
+    0 4px 14px #0007;
+  transition:
+    transform 0.5s var(--ease),
+    box-shadow 0.5s;
+}
+/* Two rings travel outward, slowly, so the ball looks awake. */
+.guide-orb .orb-seat::before,
+.guide-orb .orb-seat::after {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid #ff9a5c;
+  border-radius: 50%;
+  content: '';
+  opacity: 0;
+  animation: orb-ring 3.6s infinite ease-out;
+}
+.guide-orb .orb-seat::after {
+  animation-delay: 1.8s;
+}
+.guide-orb:hover .orb-seat {
+  transform: scale(1.1);
+  box-shadow:
+    0 0 0 5px #ffffff24,
+    0 16px 46px -4px #f0691fcc,
+    0 4px 14px #0007;
+}
+.guide-orb:active .orb-seat {
+  transform: scale(0.94);
+}
+.guide-orb:focus-visible {
+  outline: 3px solid #ff9a5c;
+  outline-offset: 6px;
+}
+.guide-hint {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 14px);
+  padding: 11px 16px 12px;
+  border-radius: 16px 16px 4px;
+  background: #0a0d18;
+  box-shadow:
+    0 0 0 1px #ffffff24,
+    0 14px 34px -10px #000a;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 520;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(14px, -50%) scale(0.9);
+  transform-origin: 100% 70%;
+  transition:
+    opacity 0.25s,
+    transform 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.guide-orb:is(:hover, :focus-visible) .guide-hint,
+.invite .guide-hint {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+.touring .guide-orb {
+  visibility: hidden;
+  animation: none;
+}
+@keyframes orb-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.3);
+  }
+}
+@keyframes orb-ring {
+  0% {
+    opacity: 0.6;
+    transform: none;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+/* The island */
+.island {
+  position: fixed;
+  z-index: 62;
+  top: 14px;
+  left: 50%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 16px;
+  width: min(690px, calc(100vw - 24px));
+  height: 84px;
+  padding: 0 14px 5px 13px;
+  overflow: hidden;
+  border-radius: 42px;
+  background: #000;
+  box-shadow:
+    0 0 0 1px #ffffff26,
+    0 22px 60px -14px #000c,
+    0 0 70px -20px #f0691f;
+  color: #fff;
+  transform: translate(-50%, 0);
+}
+.island .orb-seat {
+  width: 56px;
+  height: 56px;
+  margin-top: 5px;
+  transition:
+    width 0.4s var(--ease),
+    height 0.4s var(--ease);
+}
+.speaking .island .orb-seat {
+  animation: orb-speak 0.9s infinite alternate ease-in-out;
+}
+@keyframes orb-speak {
+  to {
+    box-shadow: 0 0 26px #ff7a2ab3;
+    transform: scale(1.06);
+  }
+}
+.island-text {
+  min-width: 0;
+  transition: opacity 0.3s;
+}
+.island-keys {
+  display: flex;
+  gap: 4px;
+  transition: opacity 0.3s;
+}
+.folded .island {
+  gap: 0;
+  padding: 0;
+}
+.folded .island .orb-seat {
+  width: 74px;
+  height: 74px;
+  margin: 0;
+}
+.folded :is(.island-text, .island-keys, .island-steps) {
+  opacity: 0;
+}
+.island-does {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+  color: #ffb27c;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.island-does i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: blink-dot 1s infinite alternate;
+}
+.island-does.new span {
+  animation: does-in 0.4s var(--ease);
+}
+@keyframes blink-dot {
+  to {
+    opacity: 0.25;
+  }
+}
+@keyframes does-in {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+.island-says {
+  font-size: 16.5px;
+  font-weight: 490;
+  line-height: 1.27;
+  text-wrap: pretty;
+}
+.island-says span {
+  display: inline-block;
+  animation: word-in 0.45s calc(var(--i) * 130ms) var(--ease) both;
+}
+@keyframes word-in {
+  from {
+    filter: blur(5px);
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.island-keys button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #c9cede;
+  transition: 0.25s;
+}
+.island-keys button:hover {
+  background: #ffffff1f;
+  color: #fff;
+}
+.island-keys button:focus-visible {
+  outline: 2px solid #ff9a5c;
+  outline-offset: -2px;
+}
+.guide-sound[aria-pressed='false'] svg:last-child,
+.guide-sound[aria-pressed='true'] svg:first-child,
+.guide:not(.held) .guide-hold svg:last-child,
+.held .guide-hold svg:first-child {
+  display: none;
+}
+.guide-sound[aria-pressed='true'],
+.held .guide-hold {
+  color: #ff9a5c;
+}
+.held .guide-hold {
+  animation: orb-speak 0.9s infinite alternate ease-in-out;
+}
+.island-steps {
+  position: absolute;
+  right: 40px;
+  bottom: 6px;
+  left: 40px;
+  display: flex;
+  gap: 5px;
+  transition: opacity 0.3s;
+}
+.island-steps i {
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #ffffff24;
+}
+.island-steps i::after {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #f0691f, #ffb27c);
+  content: '';
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.5s;
+}
+.island-steps .done::after {
+  transform: none;
+}
+.island-steps .now::after {
+  transform: scaleX(0.55);
+  transition-duration: 4s;
+}
+.island-bye {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #000;
+  font-size: 19px;
+  font-weight: 540;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s;
+}
+.island-bye svg {
+  color: #4fdc9a;
+}
+.bye:not(.folded) .island-bye {
+  opacity: 1;
+}
+
+/* What the guide does on the page */
+.guide-frame {
+  position: fixed;
+  z-index: 58;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s;
+}
+.guide-frame::before,
+.guide-frame::after {
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 2px #ff8a45,
+    inset 0 0 40px #f0691f66;
+  content: '';
+}
+.guide-frame::after {
+  box-shadow: inset 0 0 90px #8a5cf652;
+  animation: blink-dot 1.9s infinite alternate ease-in-out;
+}
+.guide-frame.on {
+  opacity: 1;
+}
+.agent.guide-cursor {
+  position: fixed;
+  z-index: 64;
+}
+.guide-cursor svg {
+  width: 30px;
+  height: 32px;
+}
+.guide-cursor.scrolling b::after {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: #fff;
+  content: '';
+  animation: wheel 0.6s infinite;
+}
+@keyframes wheel {
+  from {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+/* The ring dims everything around it a little, so the eye goes where the cursor points. */
+.guide-ring {
+  position: fixed;
+  z-index: 50;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 2px #ff8a45,
+    0 0 34px #f0691f66,
+    0 0 0 200vmax #04070e6b;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s;
+}
+.guide-ring.on {
+  opacity: 1;
+  animation: ring-in 0.65s cubic-bezier(0.25, 1.3, 0.4, 1);
+}
+@keyframes ring-in {
+  from {
+    opacity: 0;
+    transform: scale(1.12, 1.3);
+  }
+}
+.guide-ring i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #ff8a45;
+  border-radius: 2px;
+  background: #fff;
+}
+.guide-ring i:nth-child(1) {
+  top: -5px;
+  left: -5px;
+}
+.guide-ring i:nth-child(2) {
+  top: -5px;
+  right: -5px;
+}
+.guide-ring i:nth-child(3) {
+  bottom: -5px;
+  left: -5px;
+}
+.guide-ring i:nth-child(4) {
+  right: -5px;
+  bottom: -5px;
+}
+
+/* Charts over the page */
+.results {
+  position: fixed;
+  z-index: 55;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 112px 20px 20px;
+  background: radial-gradient(70% 60% at 80% 8%, #f0691f3d, #0000), radial-gradient(60% 70% at 12% 96%, #3f5bff42, #0000), #04070eb8;
+  backdrop-filter: blur(22px) saturate(1.35);
+  clip-path: circle(0 at var(--x, 50%) var(--y, 50%));
+  color: #fff;
+  perspective: 1300px;
+  visibility: hidden;
+  transition:
+    clip-path 0.62s cubic-bezier(0.6, 0, 0.3, 1),
+    visibility 0s 0.62s;
+}
+.results.open {
+  clip-path: circle(150vmax at var(--x, 50%) var(--y, 50%));
+  visibility: visible;
+  transition:
+    clip-path 1.1s cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 0s;
+}
+.results-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  font-size: clamp(19px, 1.7vw, 27px);
+}
+.results-top b {
+  font-weight: 530;
+  letter-spacing: -0.035em;
+}
+.results-close {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #ffffff1a;
+}
+.results-close svg:first-child {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: #ff9a5c;
+  stroke-width: 2.5;
+  stroke-dasharray: 1;
+  rotate: -90deg;
+}
+.counting .results-close svg:first-child {
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 3s linear;
+}
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 14px;
+  width: min(1080px, calc(100vw - 40px));
+}
+.tile {
+  --go: calc(0.34s + var(--n) * 0.1s);
+  display: grid;
+  grid-column: span 4;
+  align-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: clamp(180px, 29svh, 262px);
+  padding: 19px 22px 20px;
+  border-radius: 16px;
+  background: #0d1428d9;
+  box-shadow:
+    inset 0 0 0 1px #ffffff1f,
+    0 30px 60px -30px #000;
+  opacity: 0;
+  transform: translate3d(0, 90px, -240px) rotateX(-32deg) rotateY(calc((var(--n) - 2) * 6deg));
+  transition:
+    opacity 0.25s,
+    transform 0.35s;
+}
+.open .tile {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.5s var(--go),
+    transform 0.95s var(--go) cubic-bezier(0.2, 1.1, 0.3, 1);
+}
+.tile.savings {
+  grid-column: span 7;
+}
+.tile.accuracy {
+  grid-column: span 5;
+}
+.tile p {
+  color: #c3cde6;
+  font-size: 15px;
+}
+.tile small {
+  color: #9aa7c7;
+  font-size: 13px;
+}
+.tile strong {
+  font-size: clamp(38px, 4vw, 62px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+.plants {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 6px;
+}
+.plants i {
+  height: clamp(9px, 1.7svh, 15px);
+  border-radius: 3px;
+  background: linear-gradient(120deg, #ff7a2a, #ffc48f);
+  opacity: 0.12;
+  scale: 0.6;
+}
+.open .plants i {
+  opacity: 1;
+  scale: 1;
+  transition: 0.45s calc(0.75s + var(--i) * 0.055s) cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.gauge {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.gauge svg {
+  width: min(100%, 27svh, 250px);
+  overflow: visible;
+}
+.gauge path {
+  fill: none;
+  stroke: #ffffff1c;
+  stroke-linecap: round;
+  stroke-width: 15;
+}
+.gauge path + path {
+  stroke: #5b8cff;
+  stroke-dasharray: 0 100;
+  filter: drop-shadow(0 0 9px #3f7bffa6);
+}
+.open .gauge path + path {
+  stroke-dasharray: 89 100;
+  transition: stroke-dasharray 1.4s 0.55s var(--ease);
+}
+.gauge strong {
+  position: absolute;
+  bottom: 2px;
+}
+.race {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+}
+.race i {
+  height: 20px;
+  border-radius: 5px;
+  background: #7d89a8;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.race .before {
+  background: linear-gradient(90deg, #7d89a8 80%, #7d89a870 80%);
+}
+.race .after {
+  width: 10%;
+  background: #35d08f;
+  box-shadow: 0 0 16px #35d08f8c;
+}
+.open .race i {
+  transform: none;
+  transition: transform 1.2s 0.7s cubic-bezier(0.3, 0, 0.1, 1);
+}
+.open .race .after {
+  transition: transform 0.3s 0.7s;
+}
+.race b {
+  min-width: 2.9em;
+  font-size: 18px;
+  font-weight: 540;
+}
+.mapping > div {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.hundred {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+  width: clamp(84px, 14svh, 128px);
+}
+.hundred i {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: #ffffff21;
+}
+.open .hundred .yes {
+  background: #a88bff;
+  transition: background 0.3s calc(0.75s + var(--i) * 0.05s);
+}
+/* A sound wave, not a chart: thin lines that move around the middle. */
+.voices {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: clamp(32px, 7svh, 60px);
+}
+.voices i {
+  flex: 1;
+  height: 100%;
+  max-width: 4px;
+  border-radius: 4px;
+  background: linear-gradient(#ff9a5c, #f0691f);
+  transform: scaleY(0.1);
+}
+.voices i:nth-child(3n) {
+  height: 62%;
+}
+.voices i:nth-child(4n + 1) {
+  height: 38%;
+}
+.voices i:nth-child(7n + 2) {
+  height: 80%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .open .voices i {
+    transform: none;
+  }
+}
+.open .voices i {
+  animation: voices 0.7s calc(0.8s + var(--i) * -0.23s) infinite alternate ease-in-out;
+}
+@keyframes voices {
+  from {
+    transform: scaleY(0.2);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (max-width: 740px) {
+  .enhanced {
+    --orb-room: calc(90px - var(--gutter));
+  }
+  .enhanced .controls {
+    justify-content: flex-start;
+  }
+  .guide-orb .orb-seat {
+    width: 62px;
+    height: 62px;
+  }
+  .island {
+    top: 10px;
+    gap: 10px;
+    height: 104px;
+    padding: 0 8px 6px 11px;
+    border-radius: 34px;
+  }
+  .island .orb-seat {
+    width: 42px;
+    height: 42px;
+  }
+  .folded .island .orb-seat {
+    width: 62px;
+    height: 62px;
+  }
+  .island-does {
+    margin-bottom: 2px;
+    font-size: 12px;
+  }
+  .island-says {
+    font-size: 13.5px;
+  }
+  .island-keys {
+    gap: 0;
+  }
+  .island-keys button {
+    width: 34px;
+    height: 44px;
+  }
+  .results {
+    gap: 9px;
+    padding: 122px 12px 12px;
+  }
+  .results-grid {
+    gap: 8px;
+    width: calc(100vw - 24px);
+  }
+  .tile {
+    grid-column: span 6;
+    gap: 8px;
+    min-height: 0;
+    padding: 13px 14px 14px;
+    border-radius: 13px;
+  }
+  .tile:is(.savings, .onboarding) {
+    grid-column: 1 / -1;
+  }
+  .tile.accuracy {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .gauge svg {
+    width: 128px;
+  }
+  .gauge strong {
+    font-size: 32px;
+  }
+  .tile p {
+    font-size: 13.5px;
+  }
+  .tile strong {
+    font-size: 34px;
+  }
+  .mapping > div {
+    flex-direction: column;
+    align-items: start;
+    gap: 9px;
+  }
+  .hundred {
+    width: 82px;
+  }
+}
+@media (max-height: 500px) {
+  .results {
+    padding-top: 96px;
+  }
+  .tile {
+    min-height: 0;
+    padding-block: 10px;
+  }
+  .tile small,
+  .results-top b {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .results {
+    clip-path: none;
+    opacity: 0;
+  }
+  .results.open {
+    clip-path: none;
+    opacity: 1;
+  }
+  .tile {
+    transform: none;
+  }
+}
+@media print {
+  .guide {
+    display: none !important;
+  }
+}

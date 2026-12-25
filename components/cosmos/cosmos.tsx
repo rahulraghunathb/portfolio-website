@@ -1,7 +1,7 @@
 import { Fragment, type CSSProperties } from 'react'
 import Image from 'next/image'
 import { ArrowUpRight } from 'lucide-react'
-import { opening, pins, questions, skills, tracks, type Beat } from '@/content/skills'
+import { capabilities, opening, pins, questions, skills, tracks, type Beat } from '@/content/skills'
 import { CERTIFICATIONS, EDUCATION } from '@/content/site'
 import { CosmosMount } from './mount'
 import './cosmos.css'
@@ -26,6 +26,15 @@ function Said({ beat }: { beat: Beat }) {
         <ul className="heard">
           {questions.map((question) => (
             <li key={question}>{question}</li>
+          ))}
+        </ul>
+      )}
+      {beat.agents && (
+        <ul className="crew">
+          {beat.agents.map((agent, i) => (
+            <li key={agent.name} style={css({ '--i': i })}>
+              <strong>{agent.name}</strong> <span>{agent.does}</span>
+            </li>
           ))}
         </ul>
       )}
@@ -63,6 +72,14 @@ function Skills() {
               <Words text={opening.title} />
             </h2>
             <p className="beat-text">{opening.text}</p>
+            <dl className="capabilities">
+              {capabilities.map((entry, i) => (
+                <div key={entry.name} style={css({ '--i': i })}>
+                  <dt>{entry.name}</dt>
+                  <dd>{entry.does}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
           {skills.map((skill) => (
             <div className="skill" key={skill.id} data-for={skill.id} data-show={skill.beats.map((b) => b.scene).join(' ')}>

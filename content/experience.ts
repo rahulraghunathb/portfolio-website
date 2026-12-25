@@ -26,7 +26,7 @@ export const EXPERIENCE: Company[] = [
       {
         title: "AI Associate Product Manager",
         summary:
-          "Plant maintenance run by seven AI agents, inventory agents that identified $4–5M in potential savings across 42 plants, and spare-parts forecasting at 89% accuracy.",
+          "I turn data, maintenance and procurement problems into AI products that run on top of SAP. I gather the requirements from clients in the US, the Middle East and Europe, write the specs, run the demos, train the users and check that the KPI moved.",
         period: "May 2026 – now",
         current: true,
       },
@@ -40,7 +40,7 @@ export const EXPERIENCE: Company[] = [
       {
         title: "Lead Product Engineer",
         summary:
-          "A voice agent in 8 Indic languages taking 12,000+ calls a month, and 0-to-1 satellite analytics products for enterprises and consumers.",
+          "Enterprise software for agri-processing companies. I led a voice agent in 8 Indian languages that takes 12,000+ calls a month, and took satellite analytics products from 0 to 1.",
         period: "Apr 2025 – Apr 2026",
       },
       {

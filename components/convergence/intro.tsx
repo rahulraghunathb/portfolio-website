@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { HERO } from '@/content/hero'
 import { CONTACT } from '@/content/site'
-import { disciplines } from '@/content/cases'
+import { disciplines } from '@/content/disciplines'
 
 function Resume() {
   return (
@@ -72,16 +72,16 @@ export function Introduction() {
             <X />
           </button>
         </header>
-        <div id="disciplines" role="group" aria-label="Explore the five disciplines">
-          {disciplines.map(([name, detail]) => (
+        <div id="disciplines" role="group" aria-label="Explore what I do">
+          {disciplines.map(([name, detail], i) => (
             <button
               key={name}
-              className={name === 'AI' ? 'star central' : 'star'}
+              className="star"
               aria-pressed="false"
-              aria-describedby={'detail-' + name}
+              aria-describedby={'discipline-' + i}
             >
               <b>{name}</b>
-              <small id={'detail-' + name} aria-hidden="true">
+              <small id={'discipline-' + i} aria-hidden="true">
                 {detail}
               </small>
             </button>
@@ -91,7 +91,11 @@ export function Introduction() {
           <h1>
             <span>Rahul</span> <span>Raghunath</span>
           </h1>
-          <p>Strategy, product and AI</p>
+          <p>
+            AI consulting, product and strategy for ERP automation.
+            <br />
+            Less downtime, shorter cycle times, more capital freed.
+          </p>
           <a className="action" href="#work">
             Explore my work <ArrowDown size={18} />
           </a>
@@ -106,12 +110,12 @@ export function Introduction() {
             <span className="control-label">Play intro</span>
           </button>
           <button id="merge">
-            <span>Scroll to merge</span>
+            <span>Scroll to fall in</span>
             <ChevronsDown />
           </button>
           <input
             id="scrub"
-            aria-label="Scrub through the star collision"
+            aria-label="Scrub through the fall into the black hole"
             type="range"
             min={0}
             max={1000}

@@ -202,6 +202,14 @@ export function createRenderer(canvas) {
       )
   }
 
+  function repaint(image) {
+    if (!picture) return
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, picture)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image)
+    gl.generateMipmap(gl.TEXTURE_2D)
+  }
+
   /* Drawing surfaces */
   let W = 0,
     H = 0,
@@ -465,6 +473,7 @@ export function createRenderer(canvas) {
     ready,
     upload,
     monitor,
+    repaint,
     resize,
     draw,
     has: (name) => forms.has(name),

@@ -21,7 +21,7 @@ const fragment =
     in vec2 v;
     out vec4 frag;
     uniform sampler2D solar, grain;
-    uniform float t, seed, heat, alpha, rotation, radius, focus, stretch, fusion;
+    uniform float t, seed, heat, alpha, rotation, radius, focus, stretch;
     uniform vec3 tint;
     mat2 turn(float a){
       vec2 cs = vec2(cos(a),sin(a));
@@ -110,15 +110,6 @@ const fragment =
         base+=warm*pow(max(0.,1.-z),6.)*light;
         // Dampen emission through the optical centre behind the title.
         base*=1.-(.33+.12*focus)*(1.-smoothstep(.06,.78,r))*(1.-heat);
-        if(fusion>.001){
-          float swirl=length(uv);
-          vec2 whorl=turn(-swirl*7.+t*.85+vortex.x*2.5)*uv;
-          float gas=fbm(whorl*17.+vein*2.+t*.65);
-          vec3 dyemix=mix(vec3(.58,.11,1.),vec3(.08,.77,1.),smoothstep(-.34,.34,whorl.y));
-          dyemix=mix(dyemix,vec3(1.,.07,.3),smoothstep(-.24,.34,whorl.x));
-          dyemix=mix(dyemix,vec3(1.,.52,.08),smoothstep(.24,.73,gas));
-          base=mix(base,dyemix*(.5+gas*gas*3.+body)+warm*pow(gas,4.),fusion);
-        }
         float rad = rim+min(.016,3.2/radius)*(vein-.5);
         float aa = max(.0025,.78/radius);
         coverage = 1.-smoothstep(-aa,aa,rad);
@@ -126,7 +117,10 @@ const fragment =
       }
       col*=1.+.36*focus+.88*heat;
       col=1.-exp(-col*1.55);
-      frag=vec4(col*alpha,coverage*alpha);
+      // A stretched star reaches past its square, so the glow ends before the edge does.
+      vec2 side=abs(v)/2.85;
+      float shown=alpha*(1.-smoothstep(.72,.99,max(side.x,side.y)));
+      frag=vec4(col*shown,coverage*shown);
     }`
 
 function renderer(canvas, image, signal) {
@@ -156,17 +150,17 @@ function renderer(canvas, image, signal) {
   const gas = link(plasmaVertex, plasmaFragment)
   gl.useProgram(gas)
   const field = Object.fromEntries(
-    ['size', 'clock', 'progress', 'grain', 'stars[0]', 'colours[0]'].map((name) => [
+    ['size', 'clock', 'progress', 'grain', 'hole', 'mood', 'stars[0]', 'colours[0]'].map((name) => [
       name,
       gl.getUniformLocation(gas, name),
     ]),
   )
   gl.uniform1i(field.grain, 1)
-  const xyz = new Float32Array(15)
-  const rgb = new Float32Array(15)
+  const xyz = new Float32Array(12)
+  const rgb = new Float32Array(12)
   gl.useProgram(program)
   const uniforms = {}
-  for (const key of 't seed rotation heat alpha tint focus stretch fusion resolution radius centre solar grain'.split(
+  for (const key of 't seed rotation heat alpha tint focus stretch resolution radius centre solar grain'.split(
     ' ',
   )) {
     uniforms[key] = gl.getUniformLocation(program, key)
@@ -208,36 +202,39 @@ function renderer(canvas, image, signal) {
     },
     { once: true },
   )
-  return (width, height, time, bodies, progress, stars) => {
+  return (width, height, time, stars, progress, hole) => {
     gl.useProgram(program)
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.clear(gl.COLOR_BUFFER_BIT)
     gl.uniform2f(uniforms.resolution, width, height)
     gl.uniform1f(uniforms.t, time)
-    for (const body of bodies) {
+    for (const body of stars) {
+      if (body.alpha < 0.004) continue
       gl.uniform2f(uniforms.centre, body.x, body.y)
       gl.uniform3fv(uniforms.tint, body.tint)
-      gl.uniform1f(uniforms.fusion, body.fusion || 0)
       for (const key of ['radius', 'seed', 'alpha', 'heat', 'focus', 'rotation', 'stretch'])
         gl.uniform1f(uniforms[key], body[key])
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
-    if (progress > 0.105 && progress < 0.865) {
-      gl.useProgram(gas)
-      gl.uniform2f(field.size, width, height)
-      gl.uniform1f(field.clock, time)
-      gl.uniform1f(field.progress, progress)
-      const dim = Math.min(width, height)
-      stars.forEach((star, i) => {
-        xyz[i * 3] = (star.x - width * 0.5) / dim
-        xyz[i * 3 + 1] = (star.y - height * 0.49) / dim
-        xyz[i * 3 + 2] = star.radius / dim
-        rgb.set(star.tint, i * 3)
-      })
-      gl.uniform3fv(field['stars[0]'], xyz)
-      gl.uniform3fv(field['colours[0]'], rgb)
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-    }
+    // The hole comes last, so its shadow covers whatever is behind it.
+    const dim = Math.min(width, height)
+    const across = (x) => (x - width * 0.5) / dim
+    const down = (y) => (y - height * 0.49) / dim
+    gl.useProgram(gas)
+    gl.uniform2f(field.size, width, height)
+    gl.uniform1f(field.clock, time)
+    gl.uniform1f(field.progress, progress)
+    gl.uniform3f(field.hole, across(hole.x), down(hole.y), hole.radius / dim)
+    gl.uniform3f(field.mood, hole.light, hole.flare, hole.near)
+    stars.forEach((star, i) => {
+      xyz[i * 3] = across(star.x)
+      xyz[i * 3 + 1] = down(star.y)
+      xyz[i * 3 + 2] = star.radius / dim
+      rgb.set(star.tint, i * 3)
+    })
+    gl.uniform3fv(field['stars[0]'], xyz)
+    gl.uniform3fv(field['colours[0]'], rgb)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 }
 
@@ -245,11 +242,53 @@ function renderer(canvas, image, signal) {
 function fallback(canvas, image) {
   const ctx = canvas.getContext('2d')
   const cache = new Map()
-  return (width, height, time, bodies) => {
+  // The same hole in flat shapes: a glow, a dark disc, and a ring of gas that passes in front.
+  function drawHole(width, height, { x, y, radius, light, near }) {
+    const ring = ctx.createRadialGradient(x, y, radius * 0.97, x, y, radius * (2.6 - 1.25 * near))
+    ring.addColorStop(0, 'rgba(255,226,176,.98)')
+    ring.addColorStop(0.03, 'rgba(255,152,58,.85)')
+    ring.addColorStop(0.2, 'rgba(255,92,18,.36)')
+    ring.addColorStop(1, 'rgba(160,30,4,0)')
+    ctx.globalAlpha = Math.min(1, light)
+    ctx.fillStyle = ring
+    ctx.fillRect(0, 0, width, height)
+    // The far half of the disc goes behind the hole, the near half in front of it.
+    disc(x, y, radius, light, near, Math.PI, 0.5)
+    ctx.globalAlpha = 1
+    ctx.globalCompositeOperation = 'source-over'
+    const inside = ctx.createRadialGradient(x, y, radius * 0.86, x, y, radius)
+    inside.addColorStop(0, '#030407')
+    inside.addColorStop(0.55, '#0b0503')
+    inside.addColorStop(1, near > 0.3 ? '#8c2f08' : '#050304')
+    ctx.fillStyle = inside
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, 7)
+    ctx.fill()
+    disc(x, y, radius, light, near, 0, 1)
+  }
+  function disc(x, y, radius, light, near, turn, dim) {
+    if (near > 0.6) return
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(-0.19)
+    ctx.scale(1, 0.17)
+    ctx.globalCompositeOperation = 'screen'
+    for (let k = 0; k < 26; k++) {
+      const f = k / 25
+      ctx.globalAlpha = Math.min(1, (1 - near / 0.6) * light * dim * (0.75 - 0.6 * f))
+      ctx.strokeStyle = `rgb(255,${Math.round(214 - 168 * f)},${Math.round(150 * (1 - f) ** 2)})`
+      ctx.lineWidth = radius * 0.13
+      ctx.beginPath()
+      ctx.arc(0, 0, radius * (1.25 + 2.9 * f), turn, turn + Math.PI)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+  return (width, height, time, stars, progress, hole) => {
     ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0)
     ctx.clearRect(0, 0, width, height)
     ctx.globalCompositeOperation = 'screen'
-    for (const b of bodies) {
+    for (const b of stars) {
       if (!cache.has(b.seed)) {
         const tile = document.createElement('canvas')
         tile.width = tile.height = 800
@@ -291,6 +330,7 @@ function fallback(canvas, image) {
       ctx.fillRect(-1.5, -1.5, 3, 3)
       ctx.restore()
     }
+    drawHole(width, height, hole)
   }
 }
 

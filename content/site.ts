@@ -14,7 +14,7 @@ export const NUMBERS = [
   { value: "89%", topic: "Forecasting", colour: "#CA8A04", label: "Overall forecast accuracy on spare-parts demand." },
   { value: "95%", topic: "Asset data", colour: "#7C3AED", label: "Mapping accuracy on oil & gas asset data going into SAP S/4HANA." },
   { value: "12K+", topic: "Voice AI", colour: "#E11D48", label: "Calls a month handled by a voice agent in 8 Indic languages." },
-  { value: "57K+", topic: "Side project", colour: "#D97757", label: "Installs of Excel Lite, my VS Code extension." },
+  { value: "71K+", topic: "Side project", colour: "#D97757", label: "Installs of Excel Lite, my VS Code extension." },
 ]
 
 export const PRODUCTS = [
@@ -62,7 +62,7 @@ export const SIDE_PROJECTS = [
     kind: "VS Code extension",
     year: "2026",
     what: "View and edit Excel and CSV files inside VS Code, with formatting, sorting, filtering and quick totals.",
-    stat: "57,000+ installs",
+    stat: "71,000+ installs",
     image: { src: "/excel-extension-1.png", width: 1920, height: 1080 },
     href: "https://marketplace.visualstudio.com/items?itemName=rahulraghunathb.excel-lite",
   },
