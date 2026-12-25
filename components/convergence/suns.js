@@ -2,6 +2,7 @@
    The texture is NASA/GSFC/SDO, October 28, 2021, 304/171 Å.
    Each star has its own spin axis, surface phase and colour temperature. */
 import { plasmaVertex, plasmaFragment } from './plasma'
+import { streams } from './streams'
 const vertex =
   '#version 300 es\n' +
   `
@@ -21,7 +22,8 @@ const fragment =
     in vec2 v;
     out vec4 frag;
     uniform sampler2D solar, grain;
-    uniform float t, seed, heat, alpha, rotation, radius, focus, stretch;
+    uniform float t, seed, heat, alpha, rotation, radius, focus;
+    uniform vec2 axes;
     uniform vec3 tint;
     mat2 turn(float a){
       vec2 cs = vec2(cos(a),sin(a));
@@ -47,9 +49,8 @@ const fragment =
       return (.23*exp(-ring*7.)+.6*exp(-ring*51.))*strand*strand*3.;
     }
     void main(){
-      vec2 p=turn(rotation)*v;
-      p.x /= 1.+stretch*(.2+.8*smoothstep(-.35,1.5,p.x));
-      p.y *= 1.+stretch*.22;
+      // The tide draws the star out along one line and squeezes it across.
+      vec2 p=turn(-rotation)*v/axes;
       float r = length(p);
       if (r>2.85) discard;
       vec2 d=p/max(.0001,r);
@@ -123,7 +124,7 @@ const fragment =
       frag=vec4(col*shown,coverage*shown);
     }`
 
-function renderer(canvas, image, signal) {
+function renderer(canvas, image, signal, room) {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false })
   if (!gl) return null
   function shader(kind, source) {
@@ -150,17 +151,17 @@ function renderer(canvas, image, signal) {
   const gas = link(plasmaVertex, plasmaFragment)
   gl.useProgram(gas)
   const field = Object.fromEntries(
-    ['size', 'clock', 'progress', 'grain', 'hole', 'mood', 'stars[0]', 'colours[0]'].map((name) => [
+    ['size', 'clock', 'progress', 'grain', 'hole', 'mood'].map((name) => [
       name,
       gl.getUniformLocation(gas, name),
     ]),
   )
   gl.uniform1i(field.grain, 1)
-  const xyz = new Float32Array(12)
-  const rgb = new Float32Array(12)
+  const rgb = new Float32Array(15)
+  rgb.set([0.72, 0.8, 1], 12)
   gl.useProgram(program)
   const uniforms = {}
-  for (const key of 't seed rotation heat alpha tint focus stretch resolution radius centre solar grain'.split(
+  for (const key of 't seed rotation heat alpha tint focus axes resolution radius centre solar grain'.split(
     ' ',
   )) {
     uniforms[key] = gl.getUniformLocation(program, key)
@@ -190,33 +191,46 @@ function renderer(canvas, image, signal) {
   )
   texture(0, 'solar', image)
   texture(1, 'grain', noise)
+  const flow = streams(gl, link, room)
   gl.disable(gl.DEPTH_TEST)
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   signal.addEventListener(
     'abort',
     () => {
+      flow.drop()
       gl.deleteBuffer(quad)
       textures.forEach((handle) => gl.deleteTexture(handle))
       programs.forEach((handle) => gl.deleteProgram(handle))
     },
     { once: true },
   )
-  return (width, height, time, stars, progress, hole) => {
+  function bodies(width, height, time, stars) {
     gl.useProgram(program)
-    gl.viewport(0, 0, canvas.width, canvas.height)
-    gl.clear(gl.COLOR_BUFFER_BIT)
     gl.uniform2f(uniforms.resolution, width, height)
     gl.uniform1f(uniforms.t, time)
     for (const body of stars) {
       if (body.alpha < 0.004) continue
       gl.uniform2f(uniforms.centre, body.x, body.y)
       gl.uniform3fv(uniforms.tint, body.tint)
-      for (const key of ['radius', 'seed', 'alpha', 'heat', 'focus', 'rotation', 'stretch'])
+      for (const key of ['radius', 'seed', 'alpha', 'heat', 'focus', 'rotation'])
         gl.uniform1f(uniforms[key], body[key])
+      gl.uniform2f(uniforms.axes, body.long, body.thin)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
-    // The hole comes last, so its shadow covers whatever is behind it.
+  }
+  function draw(width, height, time, stars, progress, hole, scene) {
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    // From far to near: sky, specks, stars beyond the disk, the hole, stars in front, loose gas.
+    flow.sky(width, height, hole, scene.sky)
+    flow.dots(width, height, scene.specks)
+    bodies(
+      width,
+      height,
+      time,
+      stars.filter((star) => star.height < 0),
+    )
     const dim = Math.min(width, height)
     const across = (x) => (x - width * 0.5) / dim
     const down = (y) => (y - height * 0.49) / dim
@@ -226,16 +240,17 @@ function renderer(canvas, image, signal) {
     gl.uniform1f(field.progress, progress)
     gl.uniform3f(field.hole, across(hole.x), down(hole.y), hole.radius / dim)
     gl.uniform3f(field.mood, hole.light, hole.flare, hole.near)
-    stars.forEach((star, i) => {
-      xyz[i * 3] = across(star.x)
-      xyz[i * 3 + 1] = down(star.y)
-      xyz[i * 3 + 2] = star.radius / dim
-      rgb.set(star.tint, i * 3)
-    })
-    gl.uniform3fv(field['stars[0]'], xyz)
-    gl.uniform3fv(field['colours[0]'], rgb)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    bodies(
+      width,
+      height,
+      time,
+      stars.filter((star) => star.height >= 0),
+    )
+    stars.forEach((star, i) => rgb.set(star.tint, i * 3))
+    flow.gas(width, height, hole, scene.moment, scene.gas, rgb)
   }
+  return Object.assign(draw, { specks: flow.list, picture: flow.picture, fill: flow.fill })
 }
 
 // Canvas fallback for browsers where hardware acceleration is unavailable.
@@ -310,8 +325,9 @@ function fallback(canvas, image) {
       }
       ctx.save()
       ctx.translate(b.x, b.y)
-      ctx.rotate(b.rotation + b.seed * 3.1 + time * 0.024)
-      ctx.scale(b.radius * (1 + b.stretch), b.radius)
+      ctx.rotate(b.rotation)
+      ctx.scale(b.radius * b.long, b.radius * b.thin)
+      ctx.rotate(b.seed * 3.1 + time * 0.024)
       ctx.globalAlpha = b.alpha
       const glow = ctx.createRadialGradient(0, 0, 0.9, 0, 0, 2.6)
       const rgb = b.tint.map((x) => Math.floor(255 * x)).join(',')
@@ -334,7 +350,7 @@ function fallback(canvas, image) {
   }
 }
 
-export async function prepareSuns(canvas, backup, signal) {
+export async function prepareSuns(canvas, backup, signal, room, onFallback) {
   let img = document.getElementById('solar-map')
   // Some browsers restrict texture sampling when the multi-file source is
   // opened from disk. The portable HTML uses an embedded image instead.
@@ -360,7 +376,7 @@ export async function prepareSuns(canvas, backup, signal) {
   if (signal.aborted) return
   let render
   try {
-    render = renderer(canvas, img, signal)
+    render = renderer(canvas, img, signal, room)
   } catch (err) {
     console.warn('Switching to 2D solar renderer.', err)
   }
@@ -368,8 +384,21 @@ export async function prepareSuns(canvas, backup, signal) {
     canvas.hidden = true
     backup.hidden = false
     render = fallback(backup, img)
+    onFallback()
   }
   if (!render) switchToCanvas()
   canvas.addEventListener('webglcontextlost', switchToCanvas, { signal })
-  return (...args) => render(...args)
+  // The sky is bent around the hole once its picture is there.
+  const sky = document.querySelector('.sky')
+  sky
+    .decode()
+    .then(() => !signal.aborted && render.picture?.(sky))
+    .catch(() => {})
+  return {
+    draw: (...args) => render(...args),
+    fill: (gas) => render.fill?.(gas),
+    get specks() {
+      return render.specks
+    },
+  }
 }

@@ -1,6 +1,7 @@
 /* One scroll position drives both the camera and the controls. The play button
    advances the same timeline, so manual scrolling can take over at any point. */
 import { prepareSuns } from './suns'
+import { outline, FRAMES, SPAN } from './infall'
 export function mountStage(signal) {
   const listen = (target, type, handler, options = {}) =>
     target.addEventListener(type, handler, { ...options, signal })
@@ -44,13 +45,16 @@ export function mountStage(signal) {
       v = 0.04 + Math.pow(random(), 1.8)
     return { x: Math.cos(a) * v, y: Math.sin(a) * v, speed: v, size: 0.4 + random() * 1.35 }
   })
-  // x, y, radius for each composition. Depth changes parallax and orbital speed.
+  // x, y, radius for each composition. Depth changes parallax, `spin` how close the first pass comes,
+  // `sink` how fast the star is already falling.
   const bodies = [
     {
       wide: [0.139, 0.61, 0.154],
       tall: [0.232, 0.255, 0.148],
       tint: [0.44, 0.145, 1],
       seed: 1.6,
+      spin: 2.35,
+      sink: 0.045,
       z: 0.75,
     },
     {
@@ -58,6 +62,8 @@ export function mountStage(signal) {
       tall: [0.72, 0.229, 0.121],
       tint: [0.07, 0.442, 1],
       seed: 4.1,
+      spin: 2.2,
+      sink: 0.05,
       z: 0.34,
     },
     {
@@ -65,6 +71,8 @@ export function mountStage(signal) {
       tall: [0.764, 0.7, 0.147],
       tint: [1, 0.066, 0.201],
       seed: 2.9,
+      spin: 2.4,
+      sink: 0.09,
       z: 0.61,
     },
     {
@@ -72,6 +80,8 @@ export function mountStage(signal) {
       tall: [0.238, 0.734, 0.113],
       tint: [0.028, 0.93, 0.706],
       seed: 6.8,
+      spin: 2.2,
+      sink: 0.0,
       z: 0.48,
     },
   ]
@@ -90,7 +100,7 @@ export function mountStage(signal) {
     ratio,
     cx,
     cy,
-    render,
+    suns = null,
     visible = true,
     dirty = true
   let progress = 0,
@@ -175,46 +185,116 @@ export function mountStage(signal) {
     }
     dust.setTransform(scale, 0, 0, scale, 0, 0)
     burst.setTransform(scale, 0, 0, scale, 0, 0)
+    prepare(size)
     mark()
   }
 
   const measure = () => (ratio <= 1 ? Math.min(width, height * 0.62) : Math.min(height, width * 0.615))
-  // When each star starts to fall, and how long after the first one it is gone.
-  const delays = [0.03, -0.05, -0.01, 0.07]
+  const HOLE = 0.084,
+    SHRINK = 0.62
+  // One horizon radius in pixels: the shadow is 2.6 times wider.
+  const unitOf = (size) => (size * HOLE) / 2.598
+  let plan = null,
+    planned = 0,
+    worker = null,
+    gas = null
+  /* Works out the four orbits for this screen shape. The gas itself follows in the background. */
+  function prepare(size) {
+    // Turning reduced motion off later still needs the gas.
+    if (plan && (gas || worker || motion.matches) && Math.abs(ratio / planned - 1) < 0.012) return
+    planned = ratio
+    const unit = unitOf(size)
+    const stars = bodies.map((b) => {
+      const [u, v, r] = ratio <= 1 ? b.tall : b.wide
+      // Seen from nearer by at first, so they look smaller once the fall takes them away.
+      const radius = (r * size * SHRINK) / unit
+      return {
+        at: [((u - 0.5) * width) / unit, ((0.49 - v) * height) / unit],
+        radius,
+        tidal: radius * 3.4,
+        tilt: 0.5,
+        spin: b.spin,
+        sink: b.sink,
+      }
+    })
+    plan = outline(stars)
+    if (motion.matches || !window.Worker) return
+    worker?.terminate()
+    worker = new Worker(new URL('./infall.worker.js', import.meta.url), { type: 'module' })
+    worker.onmessage = ({ data }) => {
+      gas = data
+      worker = null
+      suns?.fill(gas)
+      mark()
+    }
+    const wide = Math.max(1, Math.min(2, ratio)),
+      outer = height / unit / Math.max(1.6, 1.6 / ratio)
+    worker.postMessage({
+      stars,
+      cloud: { inner: 7, outer: Math.min(26, outer), wide, count: width < 700 ? 700 : 1500 },
+    })
+  }
+  // The scroll position as a time in the simulation. It starts from rest.
+  const START = 0.035,
+    END = 0.66
+  function moment(p) {
+    const x = clamp((p - START) / (END - START))
+    return (SPAN * (x * x * 1.09)) / (x + 0.09)
+  }
+  const row = new Float32Array(9)
+  function read(table, at) {
+    const f = Math.min(FRAMES - 1.001, (at / SPAN) * (FRAMES - 1)),
+      i = Math.floor(f),
+      x = f - i
+    for (let k = 0; k < 9; k++) row[k] = lerp(table[i * 9 + k], table[i * 9 + 9 + k], x)
+    return row
+  }
+  // How much the hole has taken so far, from 0 to 1.
+  function meal(p) {
+    const f = Math.max(0, Math.min(FRAMES - 1.001, (moment(p) / SPAN) * (FRAMES - 1))),
+      i = Math.floor(f)
+    return lerp(plan.eaten[i], plan.eaten[i + 1], f - i) / plan.eaten[FRAMES - 1]
+  }
 
-  function frameBody(i, p, t) {
+  function frameBody(i, p, t, hole) {
     const b = bodies[i]
-    const [u, v, r] = ratio <= 1 ? b.tall : b.wide
+    const [u, v, near, above, far, xx, xy, yy, whole] = read(plan.bodies[i], moment(p))
     const size = measure()
     const phase = b.seed * 1.7
-    const pull = smooth(0.04, 0.56 + delays[i], p)
-    const accel = pull ** 1.75
-    const push = Math.sin(Math.PI * smooth(0, 0.29, p)) * 0.06
-    const angle = (2.5 - 0.5 * b.z) * pull ** 2.1
-    const local = (1 + push) * (1 - accel)
-    // The orbit sinks into the plane of the disk on its way in.
-    const flat = 1 - 0.5 * smooth(0.35, 0.95, pull)
-    const x0 = (u - 0.5) * width,
-      y0 = (v - 0.49) * height
-    const drift = (motion.matches ? 0 : 1) * local
-    const x =
-      cx +
-      (x0 * Math.cos(angle) - y0 * Math.sin(angle)) * local +
-      drift * (Math.cos(t * 0.19 + phase) * size * 0.008 - mouse.x * 42 * b.z)
-    const y =
-      cy +
-      (y0 * Math.cos(angle) + x0 * Math.sin(angle)) * local * flat +
-      drift * (Math.sin(t * 0.27 + phase) * size * 0.011 - mouse.y * 36 * b.z)
+    // The gentle hovering ends when the fall begins.
+    const calm = 1 - smooth(0.03, 0.2, p)
+    const drift = motion.matches ? 0 : calm
+    // The long and the short axis of what the tide has made of the core.
+    const mean = (xx + yy) / 2,
+      half = Math.hypot((xx - yy) / 2, xy)
+    const tide = smooth(START, 0.14, p)
+    const long = lerp(1, Math.sqrt(mean + half), tide),
+      thin = lerp(1, Math.sqrt(Math.max(0.05, mean - half)), tide)
     return {
       ...b,
-      x,
-      y,
-      radius: size * r * (1 - 0.9 * accel) * (1 + 0.1 * focus[i]),
-      alpha: 1 - smooth(0.375 + delays[i], 0.5 + delays[i], p),
-      heat: smooth(0.2, 0.5, p) * 0.82,
-      // The side that faces the hole is pulled harder, which draws the star out.
-      stretch: 1.15 * smooth(0.12, 0.92, pull),
-      rotation: Math.atan2(cy - y, cx - x),
+      x:
+        hole.x +
+        u * hole.unit +
+        drift * (Math.cos(t * 0.19 + phase) * size * 0.008 - mouse.x * (42 * b.z - 26)),
+      y:
+        hole.y -
+        v * hole.unit +
+        drift * (Math.sin(t * 0.27 + phase) * size * 0.011 - mouse.y * (36 * b.z - 22)),
+      radius:
+        (((ratio <= 1 ? b.tall : b.wide)[2] *
+          size *
+          near *
+          (0.3 + 0.7 * whole) *
+          lerp(1, SHRINK, smooth(0.04, 0.27, p))) /
+          plan.bodies[i][2]) *
+        (1 + 0.1 * focus[i]),
+      alpha: smooth(0.02, 0.5, whole),
+      whole,
+      height: above,
+      heat: 0.7 * (1 - smooth(6, 13, far)),
+      long,
+      thin,
+      rotation: -0.5 * Math.atan2(2 * xy, xx - yy),
       focus: focus[i],
     }
   }
@@ -223,15 +303,12 @@ export function mountStage(signal) {
      until its edge lies along the bottom of the screen. */
   function frameHole(p, t) {
     const near = smooth(0.672, 0.917, p)
-    let fed = 0,
-      flare = 0
-    for (const delay of delays) {
-      fed += smooth(0.44 + delay, 0.55 + delay, p)
-      flare += smooth(0.44 + delay, 0.51 + delay, p) * (1 - smooth(0.52 + delay, 0.63 + delay, p))
-    }
-    flare = Math.min(1.2, flare * 0.6)
+    const fed = 4 * meal(p)
+    // Each star that arrives makes the disk flare up.
+    const flare = near < 1 ? Math.min(1.1, 9 * Math.max(0, meal(p + 0.012) - meal(p - 0.018))) : 0
     const breath = motion.matches ? 0 : 0.012 * Math.sin(t * 0.8)
-    const small = measure() * 0.084 * (1 + 0.115 * fed + 0.05 * flare + breath)
+    const still = measure() * HOLE * (1 + 0.045 * fed)
+    const small = still * (1 + 0.04 * flare + breath)
     const wide = Math.max(width * 0.77, height * 0.84)
     const radius = small * (wide / small) ** near
     const away = 1 - near
@@ -239,79 +316,71 @@ export function mountStage(signal) {
       x: cx - mouse.x * (20 * near + 26 * away),
       y: lerp(cy - small - mouse.y * 22 * away, height * 0.842, near) + radius,
       radius,
+      unit: (radius * still) / small / 2.598,
       near,
       flare,
       light: 0.92 + 0.09 * fed,
     }
   }
 
+  const view = { zoom: 1, x: 0, y: 0, power: 1 }
   function backdrop(t, p, hole) {
     dust.clearRect(0, 0, width, height)
-    // First everything drifts inwards, then the fall towards the hole draws it apart again.
+    // The camera's fall towards the hole draws everything apart.
     const inward = smooth(0.06, 0.62, p)
     const warp = smooth(0.62, 0.86, p)
     const impulse = Math.sin(Math.PI * warp)
-    sky.style.transform =
-      'scale(' +
-      (1.235 - 0.17 * inward * (1 - warp) + 0.065 * impulse) +
-      ') translate(' +
-      -mouse.x * 8 +
-      'px,' +
-      -mouse.y * 8 +
-      'px)'
+    view.zoom = 1.235 - 0.17 * inward * (1 - warp) + 0.065 * impulse
+    view.x = -mouse.x * 8
+    view.y = -mouse.y * 8
+    view.power = 1 - smooth(0.02, 0.4, hole.near)
+    sky.style.transform = 'scale(' + view.zoom + ') translate(' + view.x + 'px,' + view.y + 'px)'
     dust.fillStyle = '#dce9ff'
     dust.strokeStyle = '#c5d5ff'
-    const reach = Math.hypot(width, height) * 0.5
+    const list = suns.specks
+    // The hole bends the light of the stars behind it: they are seen pushed out around it.
+    const bend = view.power * (2.05 * hole.radius) ** 2
+    let count = 0
     for (const s of points) {
       const spread = 1 + 0.32 * s.z
-      const sx = s.x * (width + 50) * spread,
-        sy = s.y * (height + 50) * spread
-      let x = cx + sx - mouse.x * 24 * s.z,
-        y = height * 0.5 + sy - mouse.y * 24 * s.z
-      let intensity = (0.46 + 0.25 * Math.sin(t * 0.77 + s.phase)) * (0.25 + s.z * 0.75)
-      if (inward > 0 && warp < 1) {
-        // Closer specks go first, along a spiral that tightens towards the centre.
-        const far = Math.hypot(sx, sy) / reach
-        const fall = clamp(inward * (1.75 - 0.8 * far) * (0.5 + 0.7 * s.z)) ** 1.6 * (1 - warp)
-        const turn = 2.6 * fall * fall,
-          left = 1 - fall
-        const dx = x - hole.x,
-          dy = y - cy
-        const cos = Math.cos(turn) * left,
-          sin = Math.sin(turn) * left
-        x = hole.x + dx * cos - dy * sin
-        y = cy + dy * cos + dx * sin
-        intensity *= clamp((1 - fall) * 2.4)
-        const speed = Math.sin(Math.PI * Math.min(1, fall * 1.15)) * (1 - warp)
-        if (speed > 0.03 && intensity > 0.02) {
-          // A short tail along the spiral, against the direction of the fall.
-          const tx = -(dx * sin + dy * cos) * 0.09,
-            ty = (dx * cos - dy * sin) * 0.09
-          dust.globalAlpha = intensity * 0.8
-          dust.lineWidth = s.size * 0.6
-          dust.beginPath()
-          dust.moveTo(x, y)
-          dust.lineTo(x + ((x - hole.x) * 0.1 - tx) * speed, y + ((y - cy) * 0.1 - ty) * speed)
-          dust.stroke()
-        }
+      let x = cx + s.x * (width + 50) * spread - mouse.x * 24 * s.z,
+        y = height * 0.5 + s.y * (height + 50) * spread - mouse.y * 24 * s.z
+      const dx = x - hole.x,
+        dy = y - hole.y,
+        far = Math.hypot(dx, dy) || 1
+      const seen = (far + Math.sqrt(far * far + 4 * bend * (1 - smooth(5, 9.5, far / hole.radius)))) / 2
+      x = hole.x + (dx / far) * seen
+      y = hole.y + (dy / far) * seen
+      const intensity = (0.46 + 0.25 * Math.sin(t * 0.77 + s.phase)) * (0.25 + s.z * 0.75)
+      const ex = x + (x - cx) * impulse * s.z * 0.27,
+        ey = y + (y - cy) * impulse * s.z * 0.27
+      if (list) {
+        list[count * 6] = x
+        list[count * 6 + 1] = y
+        list[count * 6 + 2] = ex
+        list[count * 6 + 3] = ey
+        list[count * 6 + 4] = s.size
+        list[count * 6 + 5] = intensity
+        count++
+        continue
       }
       dust.globalAlpha = intensity
       dust.fillRect(x, y, s.size, s.size)
       if (impulse > 0.01) {
         dust.beginPath()
         dust.moveTo(x, y)
-        dust.lineTo(x + (x - cx) * impulse * s.z * 0.27, y + (y - cy) * impulse * s.z * 0.27)
+        dust.lineTo(ex, ey)
         dust.lineWidth = s.size * 0.55
         dust.stroke()
       }
     }
     dust.globalAlpha = 1
+    return count
   }
 
-  function flash(x, y, r, colour, amount, flatten = 1) {
+  function flash(x, y, r, colour, amount) {
     burst.save()
     burst.translate(x, y)
-    burst.scale(1, flatten)
     const g = burst.createRadialGradient(0, 0, 0, 0, 0, r)
     g.addColorStop(0, 'rgba(' + colour + ',1)')
     g.addColorStop(0.19, 'rgba(' + colour + ',.58)')
@@ -332,7 +401,6 @@ export function mountStage(signal) {
       stars.forEach((b, i) => {
         if (b.alpha < 0.01) return
         const colour = b.tint.map((c) => Math.round(32 + c * 223)).join(',')
-        const loss = smooth(0.085, 0.3, p) * b.alpha
         burst.fillStyle = 'rgb(' + colour + ')'
         for (let k = 0; k < 105; k++) {
           const s = points[k + i * 113],
@@ -342,35 +410,8 @@ export function mountStage(signal) {
           const size = (0.36 + 1.2 * s.size) * Math.min(1.25, scale / 650)
           const x = b.x + Math.cos(a) * r,
             y = b.y + Math.sin(a) * r
-          burst.globalAlpha = (1 - age) * b.alpha * 0.84
+          burst.globalAlpha = (1 - age) * smooth(0.55, 1, b.whole) * 0.84
           burst.fillRect(x, y, size, size)
-        }
-        if (!loss) return
-        // Orbital wakes use earlier positions on the same path. The
-        // particles travel with the inflow even when the viewer scrubs.
-        const wake = []
-        for (let k = 0; k <= 30; k++) {
-          const age = k / 30
-          const prev = frameBody(i, Math.max(0, p - 0.197 * age), t - age * 0.5)
-          wake.push(prev)
-          if (k % 3 === 0) flash(prev.x, prev.y, prev.radius * (2.5 - age), colour, loss * 0.16 * (1 - age))
-        }
-        burst.strokeStyle = 'rgb(' + colour + ')'
-        for (let k = 0; k < 156; k++) {
-          const s = points[152 * i + (k % 152)],
-            age = (s.z + t * 0.2) % 1
-          const d = Math.floor(age * 29),
-            a = wake[d],
-            c = wake[d + 1]
-          const w = (s.size + 0.27) * a.radius * (0.62 + 0.38 * age)
-          const ox = w * Math.cos(s.phase + t * 0.1),
-            oy = w * Math.sin(s.phase + t * 0.1)
-          burst.lineWidth = 0.4 + 1.15 * s.size
-          burst.globalAlpha = loss * (1 - age) * 0.72
-          burst.beginPath()
-          burst.moveTo(a.x + ox, a.y + oy)
-          burst.lineTo(c.x + ox, c.y + oy)
-          burst.stroke()
         }
       })
     }
@@ -395,6 +436,9 @@ export function mountStage(signal) {
         burst.stroke()
       }
     }
+    if (hole.flare > 0.01) {
+      flash(hole.x, hole.y, scale * (0.2 + hole.flare * 0.26), '255,104,32', hole.flare * 0.3)
+    }
     // Nothing shines out of the shadow itself. Wiping it once is far cheaper than a clip,
     // which the graphics chip would apply again to each spark.
     if (p > 0.06) {
@@ -405,7 +449,7 @@ export function mountStage(signal) {
       burst.fill()
       burst.globalCompositeOperation = 'lighter'
     }
-    // Embers circle in the plane of the disk and slip over the edge.
+    // Embers circle with the disk, faster the closer they are, and slip over the edge.
     const orbiting = (0.3 + 0.7 * smooth(0.12, 0.4, p)) * (1 - smooth(0.1, 0.5, hole.near))
     if (orbiting > 0.01) {
       const roll = -0.19,
@@ -413,7 +457,7 @@ export function mountStage(signal) {
         sin = Math.sin(roll)
       const at = (age, phase) => {
         const r = hole.radius * (1.15 + 4.6 * (1 - age) ** 1.5)
-        const a = phase + 7.5 * age * age + t * 0.12
+        const a = phase - 7.5 * age * age - t * 0.12
         const x = Math.cos(a) * r,
           y = Math.sin(a) * r * 0.19
         return [hole.x + x * cos - y * sin, hole.y + y * cos + x * sin, Math.sin(a), r]
@@ -433,10 +477,6 @@ export function mountStage(signal) {
         burst.lineTo(x, y)
         burst.stroke()
       }
-    }
-    if (hole.flare > 0.01) {
-      flash(hole.x, hole.y, scale * (0.2 + hole.flare * 0.26), '255,104,32', hole.flare * 0.3)
-      flash(hole.x, hole.y, width * 0.6, '255,196,132', hole.flare * 0.34, 0.012)
     }
     burst.globalAlpha = 1
   }
@@ -486,10 +526,10 @@ export function mountStage(signal) {
     mouse.y = lerp(mouse.y, mouse.ty, ease)
     controls(p)
     const hole = frameHole(p, t)
-    backdrop(t, p, hole)
+    const specks = backdrop(t, p, hole)
     const stars = bodies.map((_, i) => {
       focus[i] = lerp(focus[i], active === i ? 1 : 0, ease)
-      const body = frameBody(i, p, t)
+      const body = frameBody(i, p, t, hole)
       const el = labels[i]
       el.style.transform =
         'translate3d(' +
@@ -502,7 +542,12 @@ export function mountStage(signal) {
       el.style.opacity = (1 - smooth(0.085, 0.227, p)) * (active !== -1 && active !== i ? 0.66 : 1)
       return body
     })
-    render(width, height, t, stars, p, hole)
+    suns.draw(width, height, t, stars, p, hole, {
+      sky: view,
+      specks,
+      moment: moment(p),
+      gas: 1 - smooth(0.02, 0.3, hole.near),
+    })
     effects(t, p, stars, hole)
     const appear = smooth(0.738, 0.9, p)
     reveal.style.opacity = appear
@@ -521,7 +566,7 @@ export function mountStage(signal) {
 
   function frame(ms) {
     const dt = Math.min(0.065, (ms - lastTime) * 0.001)
-    if (!render || !visible || document.hidden || (!dirty && !playing && motion.matches)) {
+    if (!suns || !visible || document.hidden || (!dirty && !playing && motion.matches)) {
       lastTime = ms
       frameId = requestAnimationFrame(frame)
       return
@@ -667,14 +712,16 @@ export function mountStage(signal) {
     () => {
       observer.disconnect()
       cancelAnimationFrame(frameId)
+      worker?.terminate()
       hint.remove()
       stage.classList.remove('ready')
     },
     { once: true },
   )
-  prepareSuns(sunCanvas, backup, signal).then((fn) => {
-    if (signal.aborted || !fn) return
-    render = fn
+  prepareSuns(sunCanvas, backup, signal, points.length, mark).then((made) => {
+    if (signal.aborted || !made) return
+    suns = made
+    if (gas) suns.fill(gas)
     stage.classList.add('ready')
     mark()
     frameId = requestAnimationFrame(frame)

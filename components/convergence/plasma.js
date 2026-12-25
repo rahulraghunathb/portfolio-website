@@ -1,5 +1,4 @@
-// The black hole and the matter that falls into it. The same time and star coordinates
-// drive the scrolling interaction, autoplay and manual frame scrubbing.
+// The black hole and its disk of hot gas. The stars that fall in are in infall.js.
 export const plasmaVertex = `#version 300 es
 in vec2 corner;
 out vec2 screen;
@@ -15,8 +14,6 @@ out vec4 pixel;
 uniform sampler2D grain;
 uniform float progress, clock;
 uniform vec2 size;
-uniform vec3 stars[4];
-uniform vec3 colours[4];
 uniform vec3 hole;   // centre and radius of the shadow, in units of the shorter side
 uniform vec3 mood;   // light of the disk, flare, how close the camera is
 
@@ -33,7 +30,6 @@ float cloud(vec2 v){
   return z+.07*noise2(m*v);
 }
 float bell(float x){return exp(-abs(x));}
-float ramp(float a,float b){return smoothstep(a,b,progress);}
 // Ember red, orange, gold, white-hot.
 vec3 ember(float h){
   vec3 c=mix(vec3(.24,.014,.004),vec3(1.,.2,.018),smoothstep(.0,.42,h));
@@ -58,43 +54,6 @@ void main(){
   vec2 point=(screen-vec2(.5,.49))*size/min(size.x,size.y);
   float t=clock*.62+progress*12.;
   vec3 light=vec3(0.);
-  // A hot narrow stream from each star. The curve is tangent to the orbit,
-  // and the thin threads wander independently along the flow.
-  float feed=ramp(.07,.25)*(1.-ramp(.53,.64));
-  if(feed>.001) {
-    for(int i=0;i<4;i++){
-      vec2 a=stars[i].xy, b=hole.xy;
-      float len=length(b-a), reach=hole.z*2.1;
-      float outside=smoothstep(.62,1.28,len/(stars[i].z+reach));
-      if(outside<=0. || len<.001) continue;
-      vec2 dir=(b-a)/len;
-      vec2 side=vec2(-dir.y,dir.x);
-      vec2 delta=point-a;
-      float x=dot(delta,dir)/len;
-      if(x<0. || x>1.)continue;
-      float h=sin(x*3.14159);
-      float curve=.32*len*h*(1.-.38*x);
-      float y=dot(delta,side)-curve;
-      float width=.012+.03*(1.-h)+.016*feed;
-      if(abs(y)>.145) continue;
-      float seed=float(i)*11.79;
-      vec2 st=vec2(7.*x-t*2.+seed,36.*y);
-      float strand=cloud(st);
-      float wave=.33*sin(x*15.+seed-t*1.9)+.66*(strand-.5);
-      float v=y/width+wave;
-      float flow=cloud(st*vec2(1.12,3.9)+wave*1.8);
-      float rope=bell(v*1.1)*(.17+pow(flow,3.)*4.2);
-      rope+=bell((v+.44*sin(st.x+seed))*17.)*(.45+flow);
-      rope+=bell((v-.52*cos(x*10.+seed+t))*25.)*.55;
-      float surface=smoothstep(.68,1.17,length(delta)/stars[i].z);
-      surface*=smoothstep(.55,1.1,length(point-b)/reach);
-      vec3 colour=mix(colours[i],vec3(1.,.42,.09),smoothstep(.2,.95,x));
-      float fade=smoothstep(0.,.065,x)*(1.-smoothstep(.935,1.,x));
-      fade*=1.-smoothstep(.09,.145,abs(y));
-      light+=colour*rope*surface*feed*fade*outside*(.44+.6*strand);
-    }
-  }
-
   // Distances are now measured in shadow radii.
   vec2 q=rot(.19*(1.-mood.z))*(point-hole.xy)/hole.z;
   float b=max(length(q),.0005);
@@ -109,7 +68,7 @@ void main(){
   vec3 halo=ember(1.18)*bell((b-mix(1.018,1.0016,near))*mix(74.,330.,near))*(1.9*tilt+near*.5);
   halo+=ember(.62)*exp(-out1*8.)*(.3+.46*tilt)*(.5+grainy)*mix(1.,.95,near);
   halo+=ember(.3)*exp(-out1*2.5)*.16*(1.-.35*near);
-  light=light*(1.-cover)+halo*(1.-cover)*mood.x*(1.+1.3*mood.y);
+  light=halo*(1.-cover)*mood.x*(1.+1.3*mood.y);
   // Close up, fire runs along the edge and the glow falls off into the dark.
   if(near>.001 && b>.55 && b<1.6){
     float d=(b-1.)*hole.z;
