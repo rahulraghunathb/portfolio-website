@@ -465,6 +465,10 @@ export function mountCosmos(root, signal) {
     // Without the dust, the last frame just sinks into the dark.
     wear('dark', done ? 1 : drawn || !begun ? 0 : +smooth(0.1, 0.8, raw).toFixed(3), (v) => view.style.setProperty('--dark', v))
     wear('bars', dust ? (1 - smooth(0.02, 0.13, part)).toFixed(3) : '', (v) => bars.forEach((el) => (el.style.opacity = v)))
+    // Share the eased transition with the portrait so both reverse together.
+    wear('disperse', begun ? smooth(0.08, 0.54, part).toFixed(3) : '0', (v) => {
+      if (intro) intro.dataset.disperse = v
+    })
     if (!dust || !words) return
     if (!worn.grains) wear('grains', crumbs(), (v) => intro.style.setProperty('--grains', v))
     const x = words.left + ((words.right - words.left) * (part - OPENING.from)) / OPENING.long - BAND / 2

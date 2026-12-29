@@ -53,6 +53,16 @@ export function Introduction() {
         <canvas id="suns" aria-hidden="true" />
         <canvas id="fallback" hidden aria-hidden="true" />
         <canvas id="burst" aria-hidden="true" />
+        <Image
+          id="stardust"
+          unoptimized
+          src="/convergence/rahul-stardust.webp"
+          width={1254}
+          height={1254}
+          loading="eager"
+          fetchPriority="low"
+          alt=""
+        />
         <header>
           <a className="identity" href="#intro">
             <Image unoptimized src={HERO.photo} width={38} height={38} loading="eager" alt="" />
@@ -92,9 +102,8 @@ export function Introduction() {
             <span>Rahul</span> <span>Raghunath</span>
           </h1>
           <p>
-            AI consulting, product and strategy for ERP automation.
-            <br />
-            Less downtime, shorter cycle times, more capital freed.
+            <span>AI consulting, product and strategy for ERP automation.</span>{' '}
+            <span>Less downtime, shorter cycle times, more capital freed.</span>
           </p>
           <a className="action" href="#work">
             Explore my work <ArrowDown size={18} />

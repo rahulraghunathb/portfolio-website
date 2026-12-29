@@ -3,6 +3,7 @@
    Each star has its own spin axis, surface phase and colour temperature. */
 import { plasmaVertex, plasmaFragment } from './plasma'
 import { streams } from './streams'
+import { makePortrait } from './portrait'
 const vertex =
   '#version 300 es\n' +
   `
@@ -250,7 +251,12 @@ function renderer(canvas, image, signal, room) {
     stars.forEach((star, i) => rgb.set(star.tint, i * 3))
     flow.gas(width, height, hole, scene.moment, scene.gas, rgb)
   }
-  return Object.assign(draw, { specks: flow.list, picture: flow.picture, fill: flow.fill })
+  return Object.assign(draw, {
+    specks: flow.list,
+    picture: flow.picture,
+    fill: flow.fill,
+    portrait: (photo) => makePortrait(gl, link, photo, signal),
+  })
 }
 
 // Canvas fallback for browsers where hardware acceleration is unavailable.
@@ -350,7 +356,7 @@ function fallback(canvas, image) {
   }
 }
 
-export async function prepareSuns(canvas, backup, signal, room, onFallback) {
+export async function prepareSuns(canvas, backup, signal, room, markDirty) {
   let img = document.getElementById('solar-map')
   // Some browsers restrict texture sampling when the multi-file source is
   // opened from disk. The portable HTML uses an embedded image instead.
@@ -374,7 +380,7 @@ export async function prepareSuns(canvas, backup, signal, room, onFallback) {
     ctx.fillRect(0, 0, 512, 512)
   }
   if (signal.aborted) return
-  let render
+  let render, portrait
   try {
     render = renderer(canvas, img, signal, room)
   } catch (err) {
@@ -383,8 +389,9 @@ export async function prepareSuns(canvas, backup, signal, room, onFallback) {
   function switchToCanvas() {
     canvas.hidden = true
     backup.hidden = false
+    portrait = null
     render = fallback(backup, img)
-    onFallback()
+    markDirty()
   }
   if (!render) switchToCanvas()
   canvas.addEventListener('webglcontextlost', switchToCanvas, { signal })
@@ -394,9 +401,24 @@ export async function prepareSuns(canvas, backup, signal, room, onFallback) {
     .decode()
     .then(() => !signal.aborted && render.picture?.(sky))
     .catch(() => {})
+  // The opening can play while the low-priority portrait is still loading.
+  const photo = document.getElementById('stardust')
+  photo
+    .decode()
+    .then(() => {
+      if (signal.aborted || !render.portrait) return
+      portrait = render.portrait(photo)
+      markDirty()
+    })
+    .catch((err) => {
+      if (!signal.aborted) console.warn('Using the still portrait where available.', err)
+    })
   return {
     draw: (...args) => render(...args),
     fill: (gas) => render.fill?.(gas),
+    get portrait() {
+      return portrait
+    },
     get specks() {
       return render.specks
     },

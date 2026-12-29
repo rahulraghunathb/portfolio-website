@@ -24,6 +24,8 @@ export function mountStage(signal) {
     burst = get('#burst').getContext('2d')
   const sunCanvas = get('#suns'),
     backup = get('#fallback')
+  const portrait = get('#stardust')
+  const box = { x: 0, y: 0, size: 0 }
   const tau = 2 * Math.PI
   const clamp = (x) => Math.max(0, Math.min(1, x))
   const lerp = (a, b, t) => a + (b - a) * t
@@ -167,6 +169,9 @@ export function mountStage(signal) {
   function resize() {
     width = stage.clientWidth
     height = stage.clientHeight
+    box.x = portrait.offsetLeft
+    box.y = portrait.offsetTop
+    box.size = portrait.offsetWidth
     ratio = width / height
     cx = width / 2
     cy = height * 0.49
@@ -549,6 +554,11 @@ export function mountStage(signal) {
       gas: 1 - smooth(0.02, 0.3, hole.near),
     })
     effects(t, p, stars, hole)
+    const arrive = clamp((p - 0.731) / 0.234)
+    const leave = motion.matches ? 0 : Number(intro.dataset.disperse || 0)
+    const animated = suns.portrait && !motion.matches
+    if (animated) suns.portrait(width, height, t, box, mouse, arrive, leave)
+    portrait.style.opacity = animated ? 0 : smooth(0.24, 0.91, arrive) * (1 - leave)
     const appear = smooth(0.738, 0.9, p)
     reveal.style.opacity = appear
     title.style.transform = 'scale(' + (1.28 - 0.28 * appear) + ') translateY(' + (1 - appear) * 18 + 'px)'

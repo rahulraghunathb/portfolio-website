@@ -298,12 +298,25 @@ nav svg {
 #disciplines[inert] .star {
   pointer-events: none;
 }
+/* The portrait is also the position and size reference for the 3D particles. */
+#stardust {
+  position: absolute;
+  top: 48%;
+  left: calc(50% + min(24vw, 40svh));
+  width: min(49vw, 76svh);
+  height: auto;
+  transform: translate(-50%, -50%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+}
 .reveal {
   position: absolute;
-  top: 45%;
+  top: 47%;
   left: 0;
   width: 100%;
-  text-align: center;
+  /* Keep the full-width box for the transition that samples the type. */
+  padding-left: max(7.2vw, 50% - 71svh);
   transform: translateY(-50%);
   pointer-events: none;
   opacity: 0;
@@ -312,24 +325,30 @@ nav svg {
   pointer-events: auto;
 }
 h1 {
-  font-size: min(10.4vw, 18svh);
+  font-size: min(9.48vw, 15svh);
   font-weight: 560;
-  line-height: 1;
+  line-height: 0.95;
   letter-spacing: -0.059em;
-  word-spacing: 0.04em;
+  transform-origin: left center;
 }
 h1 span {
-  display: inline-block;
+  display: block;
+  margin-left: -0.055em;
 }
 .reveal p {
   font-weight: 450;
-  font-size: clamp(20px, 1.92vw, 36px);
+  font-size: clamp(16px, min(1.72vw, 2.98svh), 36px);
   line-height: 1.42;
   letter-spacing: -0.034em;
-  max-width: 34em;
-  margin: clamp(14px, 2.6svh, 36px) auto clamp(23px, 4.3svh, 58px);
+  max-width: min(47vw, 80svh);
+  margin: clamp(16px, 3.2svh, 36px) 0 clamp(22px, 4.2svh, 58px);
   text-wrap: balance;
   color: #f0eff5;
+  text-shadow: 0 1px 12px #06081688;
+}
+.reveal p span {
+  display: block;
+  text-wrap: balance;
 }
 .controls {
   bottom: max(24px, 4.85svh);
@@ -695,16 +714,6 @@ footer small a:hover {
   .star small {
     display: none;
   }
-  .reveal h1 {
-    font-size: clamp(50px, min(17.8vw, 14svh), 132px);
-    line-height: 0.98;
-  }
-  .reveal h1 span {
-    display: block;
-  }
-  .reveal p {
-    width: min(84vw, 460px);
-  }
 }
 @media (max-width: 900px) {
   .wrap {
@@ -863,9 +872,6 @@ footer small a:hover {
   .controls {
     bottom: 9px;
   }
-  h1 {
-    font-size: 14svh;
-  }
   .action {
     min-height: 36px;
   }
@@ -948,7 +954,8 @@ footer small a:hover {
 .stage:not(.ready) #disciplines {
   visibility: hidden;
 }
-.stage:not(.ready) .reveal {
+.stage:not(.ready) .reveal,
+.stage:not(.ready) #stardust {
   animation: still 0.36s 1.2s forwards;
 }
 @keyframes still {
@@ -1232,9 +1239,6 @@ header nav {
   }
 }
 @media (max-width: 740px) {
-  .reveal p {
-    font-size: clamp(17px, 4.7vw, 24px);
-  }
   .demo-title {
     margin-bottom: 16px;
   }
@@ -1262,17 +1266,55 @@ header nav {
     width: 35%;
   }
 }
-@media (max-height: 500px) and (orientation: landscape) {
-  .reveal p {
-    font-size: 17px;
-    margin: 9px auto 14px;
+/* Stagger the portrait above the first line on narrow screens. */
+@media (max-aspect-ratio: 9/10), (max-width: 600px) and (orientation: portrait) {
+  #stardust {
+    left: 65%;
+    top: 28%;
+    width: min(72vw, 39svh);
   }
   .reveal {
-    top: 48%;
+    top: 48.5%;
+    padding: min(44vw, 26svh) var(--gutter) 0 7vw;
+  }
+  .reveal h1 {
+    font-size: min(17.6vw, 11.7svh);
+    text-shadow: 0 3px 22px #07091780;
+  }
+  .reveal p {
+    font-size: clamp(15px, min(4.54vw, 2.4svh), 26px);
+    max-width: 100%;
+    margin: 2.45svh 0 3svh;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .reveal p span + span {
+    margin-top: 0.32em;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .reveal {
+    top: 49%;
+    padding-left: max(6vw, 50% - 77svh);
+  }
+  .reveal h1 {
+    font-size: min(9vw, 12.5svh);
+  }
+  .reveal p {
+    font-size: clamp(12px, min(2.35vw, 3.7svh), 16px);
+    margin: 2.5svh 0 3.25svh;
+    line-height: 1.28;
+    max-width: min(47vw, 98svh);
+  }
+  #stardust {
+    top: 49%;
+    left: calc(50% + min(24vw, 45svh));
+    width: min(48vw, 70svh);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .stage:not(.ready) .reveal {
+  .stage:not(.ready) .reveal,
+  .stage:not(.ready) #stardust {
     opacity: 1;
   }
   #scrub {
